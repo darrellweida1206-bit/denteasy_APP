@@ -1,0 +1,197 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'checkout.dart';
+import 'data.dart';
+import 'reservasi.dart';
+
+class SupabaseService {
+  const SupabaseService(this.supabase, this.userId);
+
+  final SupabaseClient supabase;
+  final String userId;
+
+  static const kolomLayanan =
+      'id,name,description,image_path,price,duration_minutes';
+  static const kolomAddon = 'id,name,price';
+  static const kolomReservasi =
+      'id,booking_code,doctor_name,start_at,end_at,status,total_price,deposit_amount,remaining_amount,cancel_reason';
+
+  Future<List<Layanan>> loadLayanan() async {
+    final data = await supabase
+        .from('services')
+        .select(kolomLayanan)
+        .eq('is_active', true)
+        .order('id');
+    return data.map(Layanan.fromJson).toList();
+  }
+
+  Future<List<Addon>> loadAddon(int layananId) async {
+    final data = await supabase
+        .from('addons')
+        .select('$kolomAddon,service_addons!inner(service_id)')
+        .eq('service_addons.service_id', layananId)
+        .eq('is_active', true)
+        .order('id');
+    return data.map(Addon.fromJson).toList();
+  }
+
+  Future<List<ItemKeranjang>> loadKeranjang({int? layananId}) async {
+    final query = supabase
+        .from('cart_items')
+        .select(
+          'id,service_id,services($kolomLayanan,service_addons(addon_id)),cart_item_addons(addons($kolomAddon))',
+        )
+        .eq('user_id', userId);
+    final data =
+        await (layananId == null ? query : query.eq('service_id', layananId))
+            .order('id');
+    return data.map(ItemKeranjang.fromJson).toList();
+  }
+
+  Future<void> simpanItem(int layananId, List<int> addonIds) async {
+    if (supabase.auth.currentUser?.id != userId) {
+      throw StateError('Sesi sudah berubah.');
+    }
+    await supabase.rpc(
+      'save_cart_item',
+      params: {'p_service_id': layananId, 'p_addon_ids': addonIds},
+    );
+  }
+
+  Future<void> hapusItem(int itemId) async {
+    await supabase
+        .from('cart_items')
+        .delete()
+        .eq('id', itemId)
+        .eq('user_id', userId);
+  }
+
+  Future<List<Map<String, dynamic>>> loadDokter(
+    List<ItemKeranjang> items,
+  ) async {
+    final hasil = await supabase.rpc(
+      'available_doctors',
+      params: {'p_services': items.map((i) => i.layanan.id).toList()},
+    );
+    return List<Map<String, dynamic>>.from(hasil);
+  }
+
+  Future<List<Slot>> loadJadwal(
+    int dokterId,
+    DateTime tanggal,
+    int menit,
+  ) async {
+    final data = await supabase.rpc(
+      'get_available_slots',
+      params: {
+        'p_doctor_id': dokterId,
+        'p_date': tanggalApi(tanggal),
+        'p_duration_minutes': menit,
+      },
+    );
+    return (data as List)
+        .cast<Map<String, dynamic>>()
+        .map(Slot.fromJson)
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> loadProfilPesanan() async {
+    final profil = await supabase
+        .from('profiles')
+        .select('full_name,phone')
+        .eq('id', userId)
+        .single();
+    return profil;
+  }
+
+  Future<Reservasi?> loadPengingat() async {
+    final profil = await supabase
+        .from('profiles')
+        .select('show_appointment_reminder')
+        .eq('id', userId)
+        .single();
+    if (profil['show_appointment_reminder'] != true) return null;
+    final row = await supabase
+        .from('reservations')
+        .select(kolomReservasi)
+        .eq('user_id', userId)
+        .eq('status', 'confirmed')
+        .gt('start_at', DateTime.now().toUtc().toIso8601String())
+        .order('start_at', ascending: true)
+        .limit(1)
+        .maybeSingle();
+    return row == null ? null : Reservasi.fromJson(row);
+  }
+
+  Future<List<Reservasi>> loadRiwayat() async {
+    const ukuranHalaman = 100;
+    final hasil = <Reservasi>[];
+    for (int awal = 0; ; awal += ukuranHalaman) {
+      final rows = await supabase
+          .from('reservations')
+          .select(kolomReservasi)
+          .eq('user_id', userId)
+          .order('start_at', ascending: true)
+          .order('id')
+          .range(awal, awal + ukuranHalaman - 1);
+      hasil.addAll(rows.map(Reservasi.fromJson));
+      if (rows.length < ukuranHalaman) return hasil;
+    }
+  }
+
+  Future<RincianReservasi?> loadRincianReservasi(String id) async {
+    final row = await supabase
+        .from('reservations')
+        .select(
+          '$kolomReservasi,reservation_items(service_name,unit_price,duration_minutes,line_total,'
+          'reservation_item_addons(addon_name,price)),payments(method)',
+        )
+        .eq('user_id', userId)
+        .eq('id', id)
+        .maybeSingle();
+    return row == null ? null : RincianReservasi.fromJson(row);
+  }
+
+  Future<void> batalkanReservasi(String id) async {
+    if (supabase.auth.currentUser?.id != userId) {
+      throw StateError('Sesi sudah berubah.');
+    }
+    await supabase
+        .rpc('cancel_reservation', params: {'p_reservation_id': id})
+        .timeout(const Duration(seconds: 25));
+  }
+
+  Future<Map<String, dynamic>> buatReservasi(
+    Checkout pesanan,
+    String metode,
+    String requestId,
+  ) async {
+    if (supabase.auth.currentUser?.id != userId) {
+      throw StateError('Sesi sudah berubah.');
+    }
+    final hasil = await supabase
+        .rpc(
+          'create_reservation',
+          params: {
+            'p_request_id': requestId,
+            'p_doctor_id': pesanan.dokterId,
+            'p_start_at': pesanan.slot.mulai.toUtc().toIso8601String(),
+            'p_method': metode,
+            'p_expected_total': pesanan.total,
+            'p_expected_minutes': pesanan.menit,
+            'p_from_cart': pesanan.items.first.id != null,
+            'p_items': [
+              for (final item in pesanan.items)
+                {
+                  'service_id': item.layanan.id,
+                  'addon_ids': item.addons.map((a) => a.id).toList(),
+                  if (item.id != null) 'cart_item_id': item.id,
+                },
+            ],
+          },
+        )
+        .single()
+        .timeout(const Duration(seconds: 25));
+    return hasil;
+  }
+}

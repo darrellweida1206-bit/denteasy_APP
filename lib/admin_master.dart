@@ -1,0 +1,307 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'denteasy_ui.dart';
+
+String namaJenis(String jenis) => switch (jenis) {
+  'doctors' => 'dokter',
+  'addons' => 'add-on',
+  _ => 'layanan',
+};
+const hariPraktik = [
+  'Senin',
+  'Selasa',
+  'Rabu',
+  'Kamis',
+  'Jumat',
+  'Sabtu',
+  'Minggu',
+];
+
+class AdminMaster extends StatefulWidget {
+  const AdminMaster({
+    super.key,
+    required this.db,
+    required this.jenis,
+    this.row,
+  });
+  final SupabaseClient db;
+  final String jenis;
+  final Map<String, dynamic>? row;
+  @override
+  State<AdminMaster> createState() => _AdminMasterState();
+}
+
+class _AdminMasterState extends State<AdminMaster> {
+  final form = GlobalKey<FormState>();
+  late final nilai = Map<String, dynamic>.from(
+    widget.row ?? {'is_active': true, 'image_path': 'assets/scalling.png'},
+  );
+  bool get dokter => widget.jenis == 'doctors';
+  bool get layanan => widget.jenis == 'services';
+  late final links = <int>{
+    for (final r
+        in (nilai[dokter ? 'doctor_services' : 'service_addons'] ?? []))
+      r[dokter ? 'service_id' : 'addon_id'] as int,
+  };
+  late final jadwal = [
+    for (final r in (nilai['doctor_schedules'] ?? []))
+      Map<String, dynamic>.from(r),
+  ];
+  late final opsi = (dokter || layanan)
+      ? widget.db
+            .from(dokter ? 'services' : 'addons')
+            .select('id,name,is_active')
+            .order('name')
+      : Future.value(<Map<String, dynamic>>[]);
+  bool sibuk = false;
+  String? error;
+  Future<void> interval() async {
+    int hari = 1;
+    TimeOfDay mulai = const TimeOfDay(hour: 9, minute: 0),
+        akhir = const TimeOfDay(hour: 12, minute: 0);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, ubah) => AlertDialog(
+          title: const Text('Tambah interval praktik'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButton<int>(
+                value: hari,
+                items: [
+                  for (final (i, h) in hariPraktik.indexed)
+                    DropdownMenuItem(value: i + 1, child: Text(h)),
+                ],
+                onChanged: (v) => ubah(() => hari = v!),
+              ),
+              for (final awal in [true, false])
+                TextButton(
+                  onPressed: () async {
+                    final t = await showTimePicker(
+                      context: c,
+                      initialTime: awal ? mulai : akhir,
+                    );
+                    if (t != null && c.mounted) {
+                      ubah(() {
+                        if (awal) {
+                          mulai = t;
+                        } else {
+                          akhir = t;
+                        }
+                      });
+                    }
+                  },
+                  child: Text(
+                    '${awal ? 'Mulai' : 'Selesai'} · ${(awal ? mulai : akhir).format(c)}',
+                  ),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Kembali'),
+            ),
+            FilledButton(
+              onPressed:
+                  akhir.hour * 60 + akhir.minute <=
+                      mulai.hour * 60 + mulai.minute
+                  ? null
+                  : () => Navigator.pop(c, true),
+              child: const Text('Tambahkan'),
+            ),
+          ],
+        ),
+      ),
+    );
+    String jam(TimeOfDay t) =>
+        '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    if (mounted && ok == true) {
+      setState(
+        () => jadwal.add({
+          'day_of_week': hari,
+          'start_time': jam(mulai),
+          'end_time': jam(akhir),
+        }),
+      );
+    }
+  }
+
+  Future<void> simpan() async {
+    if (!form.currentState!.validate()) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Simpan pengaturan?'),
+        content: Text(
+          nilai['is_active'] == true
+              ? 'Pilihan ini berlaku untuk pemesanan berikutnya.'
+              : 'Data nonaktif akan disembunyikan dari pemesanan baru.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Kembali'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || ok != true) return;
+    setState(() {
+      sibuk = true;
+      error = null;
+    });
+    try {
+      await widget.db.rpc(
+        'admin_save_master',
+        params: {
+          'p_kind': widget.jenis,
+          'p_data': {...nilai, 'links': links.toList(), 'schedules': jadwal},
+        },
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          error = e is PostgrestException
+              ? e.message
+              : 'Gagal menyimpan. Periksa koneksi.';
+          sibuk = false;
+        });
+      }
+    }
+  }
+
+  Widget isi(String key, String label, {bool angka = false}) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextFormField(
+      enabled: !sibuk,
+      initialValue: nilai[key]?.toString(),
+      keyboardType: angka ? TextInputType.number : TextInputType.text,
+      decoration: InputDecoration(labelText: label),
+      validator: (s) {
+        if ((s ?? '').trim().isEmpty) return 'Wajib diisi.';
+        if (angka &&
+            (int.tryParse(s!) ?? -1) < (key == 'duration_minutes' ? 1 : 0)) {
+          return 'Periksa angka.';
+        }
+        return null;
+      },
+      onChanged: (s) => nilai[key] = angka ? int.tryParse(s) : s.trim(),
+    ),
+  );
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(
+        '${widget.row == null ? 'Tambah' : 'Edit'} ${namaJenis(widget.jenis)}',
+      ),
+    ),
+    body: FutureBuilder(
+      future: opsi,
+      builder: (c, s) {
+        if (s.hasError) {
+          return const Center(
+            child: Text('Pilihan gagal dimuat. Kembali dan coba lagi.'),
+          );
+        }
+        if (!s.hasData) return const Center(child: CircularProgressIndicator());
+        return Form(
+          key: form,
+          child: DaftarHalaman(
+            children: [
+              isi('name', 'Nama'),
+              if (!dokter) isi('price', 'Harga (Rp)', angka: true),
+              if (layanan) ...[
+                isi('description', 'Deskripsi'),
+                isi('duration_minutes', 'Durasi (menit)', angka: true),
+                DropdownButtonFormField<String>(
+                  initialValue: nilai['image_path'],
+                  decoration: const InputDecoration(
+                    labelText: 'Gambar layanan',
+                  ),
+                  items: [
+                    for (final f in {
+                      'scalling',
+                      'tambal',
+                      'pemutihan',
+                      'cabut',
+                      'perawatan_anak',
+                    })
+                      DropdownMenuItem(
+                        value: 'assets/$f.png',
+                        child: Text(
+                          f == 'scalling' ? 'Scaling' : f.replaceAll('_', ' '),
+                        ),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() => nilai['image_path'] = v),
+                ),
+              ],
+              SwitchListTile(
+                title: const Text('Aktif untuk pemesanan'),
+                value: nilai['is_active'] == true,
+                onChanged: (v) => setState(() => nilai['is_active'] = v),
+              ),
+              if (dokter || layanan) ...[
+                Text(
+                  dokter ? 'Layanan yang ditangani' : 'Add-on tersedia',
+                  style: Theme.of(c).textTheme.titleMedium,
+                ),
+                for (final r in s.data!)
+                  CheckboxListTile(
+                    title: Text(
+                      '${r['name']}${r['is_active'] ? '' : ' (nonaktif)'}',
+                    ),
+                    value: links.contains(r['id']),
+                    onChanged: (v) => setState(() {
+                      if (v == true) {
+                        links.add(r['id']);
+                      } else {
+                        links.remove(r['id']);
+                      }
+                    }),
+                  ),
+              ],
+              if (dokter) ...[
+                const Divider(),
+                const Text('Jam praktik mingguan (WIB)'),
+                for (final j in jadwal)
+                  ListTile(
+                    title: Text(
+                      '${hariPraktik[j['day_of_week'] - 1]} · ${j['start_time'].toString().substring(0, 5)}–${j['end_time'].toString().substring(0, 5)}',
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Hapus interval',
+                      icon: const Icon(Icons.remove_circle_outline),
+                      onPressed: () => setState(() => jadwal.remove(j)),
+                    ),
+                  ),
+                OutlinedButton(
+                  onPressed: interval,
+                  child: const Text('Tambah interval praktik'),
+                ),
+              ],
+              if (error != null)
+                Text(
+                  error!,
+                  style: TextStyle(color: Theme.of(c).colorScheme.error),
+                ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: sibuk ? null : simpan,
+                child: Text(sibuk ? 'Menyimpan…' : 'Simpan pengaturan'),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}

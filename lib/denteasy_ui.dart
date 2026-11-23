@@ -1,0 +1,258 @@
+import 'package:flutter/material.dart';
+
+const biruDentEasy = Color(0xFF1656BA);
+const tintaDentEasy = Color(0xFF102A43);
+const latarDentEasy = Color(0xFFF4F7FB);
+const garisDentEasy = Color(0xFFDCE5F0);
+
+ThemeData temaDentEasy() {
+  final warna = ColorScheme.fromSeed(
+    seedColor: biruDentEasy,
+    primary: biruDentEasy,
+    primaryContainer: const Color(0xFFE8F1FF),
+    onPrimaryContainer: const Color(0xFF173C75),
+    surface: Colors.white,
+    onSurface: tintaDentEasy,
+    onSurfaceVariant: const Color(0xFF4A6078),
+    outline: const Color(0xFF75869B),
+    outlineVariant: garisDentEasy,
+  );
+  final tema = ThemeData(colorScheme: warna, useMaterial3: true);
+  final bentuk = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(14),
+  );
+  final tepiInput = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(14),
+    borderSide: const BorderSide(color: garisDentEasy),
+  );
+
+  return tema.copyWith(
+    scaffoldBackgroundColor: latarDentEasy,
+    textTheme: tema.textTheme.copyWith(
+      headlineMedium: tema.textTheme.headlineMedium!.copyWith(
+        fontWeight: FontWeight.w800,
+        letterSpacing: -.6,
+      ),
+      headlineSmall: tema.textTheme.headlineSmall!.copyWith(
+        fontWeight: FontWeight.w700,
+      ),
+      titleLarge: tema.textTheme.titleLarge!.copyWith(
+        fontWeight: FontWeight.w700,
+      ),
+      titleMedium: tema.textTheme.titleMedium!.copyWith(
+        fontWeight: FontWeight.w700,
+      ),
+      bodyMedium: tema.textTheme.bodyMedium!.copyWith(height: 1.45),
+    ),
+    appBarTheme: AppBarThemeData(
+      backgroundColor: Colors.white,
+      foregroundColor: tintaDentEasy,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      titleSpacing: 20,
+      titleTextStyle: tema.textTheme.titleLarge!.copyWith(
+        color: tintaDentEasy,
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+    cardTheme: CardThemeData(
+      color: Colors.white,
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: garisDentEasy),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationThemeData(
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      border: tepiInput,
+      enabledBorder: tepiInput,
+      focusedBorder: tepiInput.copyWith(
+        borderSide: const BorderSide(color: biruDentEasy, width: 2),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        shape: bentuk,
+        minimumSize: const Size(0, 50),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        textStyle: tema.textTheme.labelLarge!.copyWith(
+          fontWeight: FontWeight.w700,
+          fontSize: 14,
+        ),
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        shape: bentuk,
+        elevation: 0,
+        minimumSize: const Size(0, 50),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        textStyle: tema.textTheme.labelLarge!.copyWith(
+          fontWeight: FontWeight.w700,
+          fontSize: 14,
+        ),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        shape: bentuk,
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        side: const BorderSide(color: Color(0xFF9BB0C9)),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
+    ),
+    bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      selectedItemColor: biruDentEasy,
+      unselectedItemColor: Color(0xFF4A6078),
+      selectedLabelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+      unselectedLabelStyle: TextStyle(fontSize: 12),
+      showUnselectedLabels: true,
+    ),
+    dividerColor: garisDentEasy,
+  );
+}
+
+class DaftarHalaman extends StatelessWidget {
+  const DaftarHalaman({
+    super.key,
+    required this.children,
+    this.lebarMaksimal = 640,
+    this.physics,
+  });
+
+  final List<Widget> children;
+  final double lebarMaksimal;
+  final ScrollPhysics? physics;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, ukuran) {
+        // Pada layar lebar, isi tetap di tengah dan mudah dipindai.
+        final tepi = ukuran.maxWidth > lebarMaksimal + 40
+            ? (ukuran.maxWidth - lebarMaksimal) / 2
+            : 20.0;
+        return ListView(
+          physics: physics,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.fromLTRB(tepi, 20, tepi, 28),
+          children: children,
+        );
+      },
+    );
+  }
+}
+
+class Panel extends StatelessWidget {
+  const Panel({
+    super.key,
+    required this.child,
+    this.color,
+    this.padding = const EdgeInsets.all(16),
+  });
+
+  final Widget child;
+  final Color? color;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: color,
+      child: Padding(padding: padding, child: child),
+    );
+  }
+}
+
+class AreaTindakan extends StatelessWidget {
+  const AreaTindakan({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: garisDentEasy)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+          child: Align(
+            alignment: Alignment.topCenter,
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class PesanPanel extends StatelessWidget {
+  const PesanPanel(this.teks, {super.key, required this.ikon, this.aksi});
+
+  final String teks;
+  final IconData ikon;
+  final Widget? aksi;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Panel(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(ikon, color: tema.colorScheme.primary, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(teks, style: tema.textTheme.bodyMedium),
+                ?aksi,
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class IkonDentEasy extends StatelessWidget {
+  const IkonDentEasy(this.ikon, {super.key, this.ukuran = 42});
+
+  final IconData ikon;
+  final double ukuran;
+
+  @override
+  Widget build(BuildContext context) {
+    final warna = Theme.of(context).colorScheme;
+    return Container(
+      width: ukuran,
+      height: ukuran,
+      decoration: BoxDecoration(
+        color: warna.primaryContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(ikon, color: warna.primary, size: ukuran * .53),
+    );
+  }
+}
