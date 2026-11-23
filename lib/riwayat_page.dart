@@ -82,16 +82,35 @@ class _RiwayatPageState extends State<RiwayatPage> {
   Widget kartu(Reservasi reservasi, DateTime sekarang) {
     final tema = Theme.of(context);
     final status = reservasi.labelStatus(sekarang);
+    final batal = reservasi.status == 'cancelled';
+    final warna = tema.colorScheme;
     return Card(
+      color: batal
+          ? Color.alphaBlend(
+              warna.errorContainer.withValues(alpha: .42),
+              warna.surface,
+            )
+          : null,
+      shape: batal
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(color: warna.error.withValues(alpha: .24)),
+            )
+          : null,
       margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        leading: IkonDentEasy(
-          reservasi.mendatang(sekarang)
-              ? Icons.event_available_outlined
-              : Icons.history,
-        ),
+        leading: batal
+            ? SizedBox(
+                width: 42,
+                child: Icon(Icons.event_busy_outlined, color: warna.error),
+              )
+            : IkonDentEasy(
+                reservasi.mendatang(sekarang)
+                    ? Icons.event_available_outlined
+                    : Icons.history,
+              ),
         title: Text(reservasi.dokter, style: tema.textTheme.titleMedium),
         subtitle: Text('${reservasi.jadwal}\n${reservasi.kode} · $status'),
         trailing: const Icon(Icons.chevron_right),

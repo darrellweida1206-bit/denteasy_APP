@@ -76,23 +76,33 @@ class SupabaseService {
     return List<Map<String, dynamic>>.from(hasil);
   }
 
-  Future<List<Slot>> loadJadwal(
+  Future<List<SlotJadwal>> loadJadwal(
     int dokterId,
     DateTime tanggal,
     int menit,
   ) async {
-    final data = await supabase.rpc(
-      'get_available_slots',
-      params: {
-        'p_doctor_id': dokterId,
-        'p_date': tanggalApi(tanggal),
-        'p_duration_minutes': menit,
-      },
-    );
-    return (data as List)
-        .cast<Map<String, dynamic>>()
-        .map(Slot.fromJson)
-        .toList();
+    final params = {
+      'p_doctor_id': dokterId,
+      'p_date': tanggalApi(tanggal),
+      'p_duration_minutes': menit,
+    };
+    try {
+      final data = await supabase.rpc('get_schedule_slots', params: params);
+      return (data as List)
+          .cast<Map<String, dynamic>>()
+          .map(SlotJadwal.fromJson)
+          .toList();
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST202') rethrow;
+      // Jadwal tetap bisa dipakai sebelum migrasi tampilan dipasang.
+      final data = await supabase.rpc('get_available_slots', params: params);
+      return (data as List)
+          .cast<Map<String, dynamic>>()
+          .map(
+            (row) => SlotJadwal(Slot.fromJson(row), StatusSlotJadwal.tersedia),
+          )
+          .toList();
+    }
   }
 
   Future<Map<String, dynamic>> loadProfilPesanan() async {

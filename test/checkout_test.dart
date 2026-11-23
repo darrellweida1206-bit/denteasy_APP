@@ -48,10 +48,12 @@ void main() {
           hari = DateTime(hari.year, hari.month, hari.day + 1);
         }
         final mulai = DateTime.utc(hari.year, hari.month, hari.day, 2);
-        final jadwal = {
-          'start_at': mulai.toIso8601String(),
-          'end_at': mulai.add(Duration(minutes: menit)).toIso8601String(),
+        Map<String, String> rentang(DateTime jam) => {
+          'start_at': jam.toIso8601String(),
+          'end_at': jam.add(Duration(minutes: menit)).toIso8601String(),
         };
+
+        final jadwal = rentang(mulai);
         final requests = <Map<String, dynamic>>[];
         Map<String, dynamic>? reservasi;
         final client = await clientUji(
@@ -127,13 +129,31 @@ void main() {
                 return jsonResponse(request, [
                   {'id': 7, 'name': 'drg. Demo'},
                 ]);
+              case '/rest/v1/rpc/get_schedule_slots':
               case '/rest/v1/rpc/get_available_slots':
                 expect(jsonDecode(request.body), {
                   'p_doctor_id': 7,
                   'p_date': tanggalApi(hari),
                   'p_duration_minutes': menit,
                 });
-                return jsonResponse(request, [jadwal]);
+                if (request.url.path.endsWith('/get_available_slots')) {
+                  expect(dariKeranjang, false);
+                  return jsonResponse(request, [jadwal]);
+                }
+                if (!dariKeranjang) {
+                  return jsonResponse(request, {'code': 'PGRST202'}, 404);
+                }
+                return jsonResponse(request, [
+                  {
+                    ...rentang(mulai.subtract(const Duration(minutes: 15))),
+                    'status': 'past',
+                  },
+                  {...jadwal, 'status': 'available'},
+                  {
+                    ...rentang(mulai.add(const Duration(minutes: 15))),
+                    'status': 'unavailable',
+                  },
+                ]);
               case '/rest/v1/profiles':
                 return jsonResponse(request, {
                   'full_name': 'Pasien fiktif',
@@ -201,7 +221,7 @@ void main() {
         Future<void> tap(Finder finder) => ketukTerlihat(tester, finder);
 
         await tester.pumpAndSettle();
-        await tap(find.text('Mulai Sekarang'));
+        await tap(find.text('Daftar'));
         final fields = find.byType(TextFormField);
         await tester.enterText(fields.at(0), 'Pasien fiktif');
         await tester.enterText(fields.at(1), '081234567890');
@@ -253,6 +273,59 @@ void main() {
           tester.element(find.byType(DatePickerDialog)),
         ).okButtonLabel;
         await tap(find.text(ok));
+        if (dariKeranjang) {
+          final jamLewat = find.widgetWithText(ChoiceChip, '08.45');
+          final jamTersedia = find.widgetWithText(ChoiceChip, '09.00');
+          final jamTerisi = find.widgetWithText(ChoiceChip, '09.15');
+          final barTanggal = find.widgetWithIcon(
+            OutlinedButton,
+            Icons.calendar_month_outlined,
+          );
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          for (final lebar in [480.0, 360.0]) {
+            tester.view.physicalSize = Size(lebar, 780);
+            await tester.pumpAndSettle();
+            final tanggal = tester.getRect(barTanggal);
+            final pertama = tester.getRect(jamLewat);
+            final tengah = tester.getRect(jamTersedia);
+            final terakhir = tester.getRect(jamTerisi);
+            expect(pertama.left, closeTo(tanggal.left, 0.01));
+            expect(terakhir.right, closeTo(tanggal.right, 0.01));
+            expect(pertama.top, tengah.top);
+            expect(terakhir.top, tengah.top);
+            expect(pertama.width, closeTo(tengah.width, 0.01));
+            expect(terakhir.width, closeTo(tengah.width, 0.01));
+            expect(pertama.height, tengah.height);
+            expect(terakhir.height, tengah.height);
+          }
+          expect(find.text('Sudah lewat'), findsNothing);
+          expect(find.text('Tidak tersedia'), findsNothing);
+          expect(
+            tester.widget<Text>(find.text('08.45')).semanticsLabel,
+            '08.45, Sudah lewat',
+          );
+          expect(
+            tester.widget<Text>(find.text('09.15')).style?.decoration,
+            TextDecoration.lineThrough,
+          );
+          for (final chip in [jamLewat, jamTerisi]) {
+            expect(tester.widget<ChoiceChip>(chip).onSelected, isNull);
+            await tap(chip);
+          }
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+          await tester.pumpAndSettle();
+          expect(
+            tester
+                .widget<FilledButton>(
+                  find.widgetWithText(FilledButton, 'Lihat ringkasan'),
+                )
+                .onPressed,
+            isNull,
+          );
+        }
         Future<void> sampaiPembayaran() async {
           await tap(find.text('09.00'));
           await tap(find.text('Lihat ringkasan'));

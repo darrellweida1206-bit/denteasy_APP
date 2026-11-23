@@ -6,6 +6,14 @@ Aplikasi Flutter untuk demo reservasi klinik gigi. Pasien bisa memesan langsung 
 
 Jika schema dan seed sudah pernah dijalankan, buka **SQL Editor → New query** di proyek Supabase yang sama. Jalankan seluruh [upgrade_admin.sql](supabase/upgrade_admin.sql) **sekali**, lalu buka kembali aplikasi. Pembaruan berlaku dalam satu transaksi dan mempertahankan akun, keranjang, pembayaran serta riwayat. Pasien lama dengan telepon kosong dapat melengkapinya di **Akun**. Pasangan dokter dan layanan lama dipertahankan pada awal migrasi. Admin dapat menyesuaikannya di **Praktik**.
 
+### Menampilkan jam terisi dan jam yang sudah lewat
+
+Pada proyek Supabase yang sudah menjalankan `upgrade_admin.sql`, jalankan seluruh [upgrade_schedule_display.sql](supabase/upgrade_schedule_display.sql) di **SQL Editor → New query**. Buka kembali layar **Pilih Jadwal**. Jam yang terisi atau sudah lewat tampil abu-abu dan tidak dapat dipilih. Aplikasi masih bisa menampilkan jam tersedia dengan cara lama selama migrasi tampilan belum dipasang.
+
+### Mengatur foto yang tampil untuk pasien
+
+Jalankan [upgrade_customer_images.sql](supabase/upgrade_customer_images.sql) di SQL Editor setelah `upgrade_admin.sql`. Masuk sebagai admin, buka **Katalog → Foto layar awal dan login**, lalu pilih foto bawaan atau masukkan URL HTTPS yang langsung menampilkan gambar publik. Ubah gambar layanan lewat **Katalog → Layanan → Edit layanan**. Untuk memilih file lokal, jalankan [upgrade_customer_photo_upload.sql](supabase/upgrade_customer_photo_upload.sql), lalu gunakan **Pilih file foto**. Pilih JPG, PNG, atau WebP maksimal 5 MB. Setelah melihat pratinjau, simpan perubahan untuk menampilkan gambar di aplikasi pasien. Gunakan foto publik yang memang ditujukan untuk tampilan aplikasi. Pasien melihat foto baru saat membuka ulang layar awal atau login, atau memuat ulang katalog. Untuk Flutter Web, pakai host gambar yang mengizinkan aplikasi membaca gambar melalui CORS.
+
 ### Mengaktifkan administrator pertama
 
 1. Daftarkan akun khusus petugas melalui DentEasy dengan nama dan nomor telepon, lalu konfirmasi email bila diminta.
@@ -23,7 +31,7 @@ Jika schema dan seed sudah pernah dijalankan, buka **SQL Editor → New query** 
 ## 1. Siapkan proyek Supabase baru
 
 1. Buat proyek baru di Supabase Dashboard. Simpan password database di tempat pribadi. Tunggu sampai proyek siap.
-2. Buka **SQL Editor → New query**. Jalankan seluruh isi [supabase/schema.sql](supabase/schema.sql) **satu kali**. Setelah berhasil, buka query baru dan jalankan [supabase/seed.sql](supabase/seed.sql). Berikutnya jalankan [upgrade_admin.sql](supabase/upgrade_admin.sql) sekali. Seed dapat diulang dan melewati baris yang sudah ada. Bila muncul pesan tabel sudah ada, periksa proyek tujuan dan hasil eksekusi sebelumnya.
+2. Buka **SQL Editor → New query**. Jalankan [supabase/schema.sql](supabase/schema.sql), [supabase/seed.sql](supabase/seed.sql), [upgrade_admin.sql](supabase/upgrade_admin.sql), [upgrade_schedule_display.sql](supabase/upgrade_schedule_display.sql), [upgrade_customer_images.sql](supabase/upgrade_customer_images.sql), dan [upgrade_customer_photo_upload.sql](supabase/upgrade_customer_photo_upload.sql) secara berurutan. Jalankan setiap file dalam query terpisah. Seed dapat diulang dan melewati baris yang sudah ada. Bila muncul pesan tabel sudah ada, periksa proyek tujuan dan hasil eksekusi sebelumnya.
 3. Buka **Table Editor**. Pada proyek baru seharusnya terlihat 5 baris di `services`, 3 di `doctors`, 3 di `addons` dan 36 di `doctor_schedules`. Profil akan dibuat otomatis saat pengguna dibuat di Auth.
 4. Di **Authentication → Sign In / Providers**, aktifkan **Email** dan pendaftaran pengguna. Bila **Confirm email** aktif, pasien harus mengonfirmasi email sebelum login. Untuk demo, siapkan dua akun pasien fiktif. Gunakan alamat uji yang bisa menerima email bila konfirmasi diaktifkan.
 5. Pastikan **Data API** aktif dengan skema `public` diekspos. Ambil **Project URL** dan **Publishable key** dari panel **Connect** atau **Settings → API Keys**. Key lama berlabel **anon / public** juga didukung. Gunakan hanya key publik pada konfigurasi Flutter. Simpan secret key, service_role dan password database di luar aplikasi. [Panduan Flutter Supabase](https://supabase.com/docs/guides/getting-started/quickstarts/flutter)
@@ -47,7 +55,7 @@ Jika schema dan seed sudah pernah dijalankan, buka **SQL Editor → New query** 
    flutter run -d ID_PERANGKAT --dart-define-from-file=config/supabase.local.json
    ```
 
-Dengan konfigurasi terisi, Flutter menyiapkan SDK. Sesi tersimpan membuka Beranda pasien atau Ringkasan admin sesuai peran akun. Pengguna baru dapat memilih **Mulai Sekarang** untuk mendaftar atau **Masuk** untuk memakai akun yang sudah ada. Tanpa konfigurasi yang valid, aplikasi menampilkan petunjuk pengisian.
+Dengan konfigurasi terisi, Flutter menyiapkan SDK. Sesi tersimpan membuka Beranda pasien atau Ringkasan admin sesuai peran akun. Pengguna baru dapat memilih **Daftar** untuk mendaftar atau **Masuk** untuk memakai akun yang sudah ada. Tanpa konfigurasi yang valid, aplikasi menampilkan petunjuk pengisian.
 
 ## 3. Verifikasi koneksi nyata
 

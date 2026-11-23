@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'denteasy_ui.dart';
+import 'foto_denteasy.dart';
 
 import 'data.dart';
 import 'detail_page.dart';
@@ -135,7 +136,7 @@ class _HomePageState extends State<HomePage> {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: Image.asset(
+                child: FotoDentEasy(
                   item.gambar,
                   width: 76,
                   height: 76,

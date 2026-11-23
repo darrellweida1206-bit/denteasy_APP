@@ -2,10 +2,77 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'admin_master.dart';
+import 'admin_foto_page.dart';
 import 'checkout.dart';
 import 'data.dart';
 import 'denteasy_ui.dart';
 import 'reservasi.dart';
+
+const statusAdmin = {
+  'confirmed': 'Terkonfirmasi',
+  'completed': 'Selesai',
+  'cancelled': 'Dibatalkan',
+};
+
+class LencanaReservasi extends StatelessWidget {
+  const LencanaReservasi(this.status, {super.key, this.jumlah});
+
+  final String status;
+  final int? jumlah;
+
+  @override
+  Widget build(BuildContext context) {
+    final (latar, teks, ikon) = switch (status) {
+      'completed' => (
+        const Color(0xFFE9F5EE),
+        const Color(0xFF245A3E),
+        Icons.task_alt,
+      ),
+      'cancelled' => (
+        const Color(0xFFFBEDEE),
+        const Color(0xFF8C303A),
+        Icons.event_busy_outlined,
+      ),
+      _ => (
+        const Color(0xFFEAF2FD),
+        const Color(0xFF24558B),
+        Icons.event_available_outlined,
+      ),
+    };
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: latar,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Text.rich(
+          TextSpan(
+            children: [
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Icon(ikon, size: 16, color: teks),
+              ),
+              TextSpan(text: '  ${statusAdmin[status] ?? status}'),
+              if (jumlah != null) TextSpan(text: '  $jumlah'),
+            ],
+          ),
+          style: Theme.of(context).textTheme.labelMedium
+              ?.copyWith(color: teks, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+}
+
+String? keteranganWaktuAdmin(Reservasi reservasi, DateTime sekarang) {
+  if (reservasi.status != 'confirmed' || reservasi.mendatang(sekarang)) {
+    return null;
+  }
+  return reservasi.slot.selesai.isAfter(sekarang)
+      ? 'Jadwal sedang berlangsung'
+      : 'Jadwal lewat · menunggu ditandai selesai';
+}
 
 class AdminPage extends StatefulWidget {
   const AdminPage({super.key, required this.db});
@@ -75,11 +142,26 @@ class _AdminPageState extends State<AdminPage> {
 
   Widget kartu(Map<String, dynamic> r) {
     final a = Reservasi.fromJson(r);
+    final keterangan = keteranganWaktuAdmin(a, DateTime.now());
     return Card(
+      margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 10,
+        ),
         title: Text(r['profiles']?['full_name'] ?? 'Pasien'),
-        subtitle: Text(
-          '${a.jadwal}\n${a.dokter} · ${a.kode}\n${a.labelStatus(DateTime.now())}',
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${a.jadwal}\n${a.dokter} · ${a.kode}'),
+            const SizedBox(height: 6),
+            LencanaReservasi(a.status),
+            if (keterangan != null) ...[
+              const SizedBox(height: 4),
+              Text(keterangan),
+            ],
+          ],
         ),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => detail(r),
@@ -94,16 +176,25 @@ class _AdminPageState extends State<AdminPage> {
       final berikut = rows
           .where((r) => Reservasi.fromJson(r).mendatang(now))
           .take(5);
-      final jumlah = rows
+      final hariIni = rows
           .where(
             (r) => tanggalApi(waktuWib(DateTime.parse(r['start_at']))) == hari,
           )
-          .length;
+          .toList();
+      final tema = Theme.of(context);
       return [
         Card(
+          color: tema.colorScheme.primaryContainer,
           child: ListTile(
-            title: const Text('Jadwal hari ini'),
-            subtitle: Text('$jumlah reservasi · WIB'),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 10,
+            ),
+            leading: const IkonDentEasy(Icons.calendar_today_outlined),
+            title: Text('Jadwal hari ini', style: tema.textTheme.titleMedium),
+            subtitle: Text(
+              '${tanggalKlinik(waktuWib(now))} · ${hariIni.length} reservasi',
+            ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
               tanggal = waktuWib(now);
@@ -114,9 +205,26 @@ class _AdminPageState extends State<AdminPage> {
             },
           ),
         ),
-        const SizedBox(height: 20),
-        const Text('Kunjungan terdekat'),
-        if (berikut.isEmpty) const Text('Belum ada kunjungan mendatang.'),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final s in statusAdmin.keys)
+              LencanaReservasi(
+                s,
+                jumlah: hariIni.where((r) => r['status'] == s).length,
+              ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        Text('Kunjungan terdekat', style: tema.textTheme.titleLarge),
+        const SizedBox(height: 10),
+        if (berikut.isEmpty)
+          const PesanPanel(
+            'Belum ada kunjungan mendatang.',
+            ikon: Icons.event_outlined,
+          ),
         ...berikut.map(kartu),
       ];
     }
@@ -127,7 +235,7 @@ class _AdminPageState extends State<AdminPage> {
       final cocok = rows.where((r) {
         final a = Reservasi.fromJson(r);
         return (dokter == null || dokter == r['doctor_id']) &&
-            (status.isEmpty || a.labelStatus(now) == status) &&
+            (status.isEmpty || a.status == status) &&
             (tanggal == null ||
                 tanggalApi(tanggal!) == tanggalApi(waktuWib(a.slot.mulai))) &&
             ('${a.kode} ${r['profiles']?['full_name']}'.toLowerCase().contains(
@@ -159,18 +267,9 @@ class _AdminPageState extends State<AdminPage> {
           initialValue: status,
           decoration: const InputDecoration(labelText: 'Status'),
           items: [
-            for (final s in [
-              '',
-              'Terkonfirmasi',
-              'Jadwal sedang berlangsung',
-              'Jadwal telah berlalu',
-              'Selesai',
-              'Dibatalkan',
-            ])
-              DropdownMenuItem(
-                value: s,
-                child: Text(s.isEmpty ? 'Semua status' : s),
-              ),
+            const DropdownMenuItem(value: '', child: Text('Semua status')),
+            for (final item in statusAdmin.entries)
+              DropdownMenuItem(value: item.key, child: Text(item.value)),
           ],
           onChanged: (v) => setState(() => status = v ?? ''),
         ),
@@ -217,6 +316,24 @@ class _AdminPageState extends State<AdminPage> {
               ),
           ],
         ),
+      if (tab == 2) ...[
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () async {
+            final berhasil = await Navigator.push<bool>(
+              context,
+              MaterialPageRoute(builder: (_) => AdminFotoPage(db: widget.db)),
+            );
+            if (mounted && berhasil == true) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Foto berhasil disimpan.')),
+              );
+            }
+          },
+          icon: const Icon(Icons.image_outlined),
+          label: const Text('Foto layar awal dan login'),
+        ),
+      ],
       const SizedBox(height: 12),
       FilledButton.icon(
         onPressed: () => edit(),
@@ -394,10 +511,15 @@ class _AdminDetailState extends State<AdminDetail> {
         final r = s.data!;
         final a = Reservasi.fromJson(r);
         final now = DateTime.now();
+        final keterangan = keteranganWaktuAdmin(a, now);
         return DaftarHalaman(
           children: [
             Text(a.kode, style: Theme.of(c).textTheme.titleLarge),
-            Text(a.labelStatus(now)),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: LencanaReservasi(a.status),
+            ),
+            if (keterangan != null) Text(keterangan),
             const Divider(),
             Text(r['profiles']['full_name']),
             Text(r['profiles']['phone']),

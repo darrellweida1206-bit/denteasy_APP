@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'denteasy_ui.dart';
+import 'foto_denteasy.dart';
 
 import 'data.dart';
 import 'jadwal_page.dart';
@@ -142,7 +143,7 @@ class _DetailPageState extends State<DetailPage> {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(20),
-                child: Image.asset(
+                child: FotoDentEasy(
                   layanan.gambar,
                   height: 160,
                   fit: BoxFit.cover,

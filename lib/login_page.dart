@@ -5,6 +5,7 @@ import 'denteasy_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'form_pasien.dart';
+import 'foto_denteasy.dart';
 import 'register_page.dart';
 
 class LoginPage extends StatefulWidget {
@@ -64,20 +65,16 @@ class _LoginPageState extends State<LoginPage> {
           excludeFromSemantics: true,
           behavior: HitTestBehavior.translucent,
           onTap: () => FocusScope.of(context).unfocus(),
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage('assets/perawatan_anak.png'),
-                fit: BoxFit.cover,
-              ),
-            ),
+          child: LatarAutentikasi(
+            db: widget.supabase,
+            layarMasuk: true,
             child: SafeArea(
               child: Align(
-                alignment: Alignment.bottomCenter,
+                alignment: const Alignment(0, .52),
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(20),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 440),
+                    constraints: const BoxConstraints(maxWidth: 420),
                     child: Card(
                       margin: EdgeInsets.zero,
                       child: Padding(
@@ -88,11 +85,6 @@ class _LoginPageState extends State<LoginPage> {
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Text(
-                                'Masuk dengan akun pasien atau administrator.',
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                              const SizedBox(height: 20),
                               if (widget.emailAwal != null) ...[
                                 const PesanPanel(
                                   'Periksa kotak masuk untuk konfirmasi email, lalu masuk.',

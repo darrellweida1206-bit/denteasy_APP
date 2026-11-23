@@ -1,11 +1,15 @@
 import 'dart:convert';
 
+import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uts_moprog/main.dart';
+import 'package:uts_moprog/admin_page.dart';
+import 'package:uts_moprog/foto_denteasy.dart';
 
 final pasienA = {'id': 'pasien-a', 'email': 'pasien.a@example.com'};
 final pasienB = {'id': 'pasien-b', 'email': 'pasien.b@example.com'};
@@ -84,20 +88,94 @@ Future<void> ketukTerlihat(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+class PemilihFileUji extends FileSelectorPlatform {
+  PemilihFileUji(this.file);
+
+  final XFile file;
+
+  @override
+  Future<XFile?> openFile({
+    List<XTypeGroup>? acceptedTypeGroups,
+    String? initialDirectory,
+    String? confirmButtonText,
+  }) async => file;
+}
+
 void main() {
-  testWidgets('Akun petugas membuka ringkasan dan daftar praktik', (
+  testWidgets('Akun petugas membuka praktik dan mengganti foto pelanggan', (
     tester,
   ) async {
+    Map<String, dynamic>? perubahanFoto;
+    String? pathUnggah;
+    final asli = FileSelectorPlatform.instance;
+    final gambar = (await tester.runAsync(
+      () => rootBundle.load('assets/cabut.png'),
+    ))!;
+    FileSelectorPlatform.instance = PemilihFileUji(
+      XFile.fromData(
+        gambar.buffer.asUint8List(gambar.offsetInBytes, gambar.lengthInBytes),
+        name: 'Foto Klinik.png',
+        path: 'Foto Klinik.png',
+      ),
+    );
+    addTearDown(() => FileSelectorPlatform.instance = asli);
+    final mulai = DateTime.now().toUtc().subtract(const Duration(days: 1));
+    final booking = {
+      'doctor_id': 1,
+      'doctor_name': 'drg. Demo',
+      'start_at': mulai.toIso8601String(),
+      'end_at': mulai.add(const Duration(minutes: 30)).toIso8601String(),
+      'total_price': 100000,
+      'deposit_amount': 30000,
+      'remaining_amount': 70000,
+    };
     final client = await clientUji(
       tester,
       MockClient((request) async {
+        if (request.url.path.startsWith(
+          '/storage/v1/object/customer-photos/',
+        )) {
+          pathUnggah = request.url.path;
+          expect(request.method, 'POST');
+          expect(
+            utf8.decode(request.bodyBytes, allowMalformed: true),
+            contains('image/png'),
+          );
+          return jsonResponse(request, {'Key': request.url.path});
+        }
         switch (request.url.path) {
           case '/auth/v1/token':
             return jsonResponse(request, sesi(pasienA));
           case '/rest/v1/rpc/is_clinic_admin':
             return jsonResponse(request, true);
           case '/rest/v1/reservations':
+            return jsonResponse(request, [
+              {
+                ...booking,
+                'id': 'lama',
+                'booking_code': 'DENT-LAMA',
+                'status': 'confirmed',
+                'profiles': {'full_name': 'Pasien Lama'},
+              },
+              {
+                ...booking,
+                'id': 'batal',
+                'booking_code': 'DENT-BATAL',
+                'status': 'cancelled',
+                'profiles': {'full_name': 'Pasien Batal'},
+              },
+            ]);
+          case '/rest/v1/services':
             return jsonResponse(request, []);
+          case '/rest/v1/customer_images':
+            if (request.method == 'PATCH') {
+              perubahanFoto = jsonDecode(request.body) as Map<String, dynamic>;
+              return jsonResponse(request, {'id': true});
+            }
+            return jsonResponse(request, {
+              'welcome_image': fotoLayarAwal,
+              'login_image': fotoLayarMasuk,
+            });
           case '/rest/v1/doctors':
             return jsonResponse(request, [
               {'id': 1, 'name': 'drg. Demo', 'is_active': true},
@@ -114,10 +192,75 @@ void main() {
     await tester.pumpWidget(Myapp(supabase: client));
     await tester.pumpAndSettle();
     expect(find.text('Admin · Ringkasan'), findsOneWidget);
+    expect(find.byType(LencanaReservasi), findsNWidgets(3));
+    await ketukTerlihat(tester, find.text('Reservasi'));
+    expect(
+      find.text('Jadwal lewat · menunggu ditandai selesai'),
+      findsOneWidget,
+    );
+    final filter = find.widgetWithText(
+      DropdownButtonFormField<String>,
+      'Status',
+    );
+    await ketukTerlihat(tester, filter);
+    expect(find.text('Jadwal telah berlalu'), findsNothing);
+    expect(find.text('Selesai'), findsOneWidget);
+    await ketukTerlihat(tester, find.text('Dibatalkan').last);
+    expect(find.text('Pasien Lama'), findsNothing);
+    expect(find.text('Pasien Batal'), findsOneWidget);
     await tester.tap(find.text('Praktik'));
     await tester.pumpAndSettle();
     expect(find.text('drg. Demo'), findsOneWidget);
     expect(find.text('Tambah dokter'), findsOneWidget);
+    await ketukTerlihat(tester, find.text('Katalog'));
+    await ketukTerlihat(tester, find.text('Foto layar awal dan login'));
+    expect(find.text('gigi.png'), findsOneWidget);
+    await tester.runAsync(() async {
+      final tombol = find.text('Pilih file foto').first;
+      await tester.ensureVisible(tombol);
+      await tester.tap(tombol);
+      for (
+        var i = 0;
+        i < 100 && find.text('Foto Klinik.png').evaluate().isEmpty;
+        i++
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await tester.pump();
+      }
+    });
+    expect(find.text('Foto Klinik.png'), findsOneWidget);
+    expect(
+      tester
+          .widgetList<Image>(find.byType(Image))
+          .any((image) => image.image is ResizeImage),
+      true,
+    );
+    expect(pathUnggah, isNull);
+    final tombolSimpan = find.text('Simpan foto');
+    await tester.ensureVisible(tombolSimpan);
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(tombolSimpan);
+      for (var i = 0; i < 100 && perubahanFoto == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await tester.pump();
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(
+      pathUnggah,
+      matches(
+        r'^/storage/v1/object/customer-photos/[0-9a-f-]{36}/Foto_Klinik[.]png$',
+      ),
+      reason: tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => t.data)
+          .join(', '),
+    );
+    expect(perubahanFoto, {
+      'welcome_image':
+          'https://denteasy.example.com${pathUnggah!.replaceFirst('/object/', '/object/public/')}',
+    });
   });
   testWidgets('Tanpa konfigurasi, halaman privat tidak tampil', (tester) async {
     await tester.pumpWidget(
@@ -134,13 +277,24 @@ void main() {
       final client = await clientUji(
         tester,
         MockClient((request) async {
+          if (request.url.path == '/rest/v1/customer_images') {
+            return jsonResponse(request, {
+              'welcome_image': 'assets/cabut.png',
+              'login_image': fotoLayarMasuk,
+            });
+          }
           expect(request.url.path, '/auth/v1/signup');
           dataDaftar = jsonDecode(request.body) as Map<String, dynamic>;
           return jsonResponse(request, pasienA);
         }),
       );
       await tester.pumpWidget(Myapp(supabase: client));
-      await tester.tap(find.text('Mulai Sekarang'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<FotoDentEasy>(find.byType(FotoDentEasy)).foto,
+        'assets/cabut.png',
+      );
+      await tester.tap(find.text('Daftar'));
       await tester.pumpAndSettle();
       final fields = find.byType(TextFormField);
       await tester.enterText(fields.at(0), 'Pasien A');
@@ -156,6 +310,10 @@ void main() {
         'phone': '081234567890',
       });
       expect(find.text('Masuk ke DentEasy'), findsOneWidget);
+      expect(
+        tester.widget<FotoDentEasy>(find.byType(FotoDentEasy)).foto,
+        fotoLayarMasuk,
+      );
       expect(find.textContaining('konfirmasi email'), findsOneWidget);
       expect(find.text(pasienA['email']!), findsOneWidget);
       expect(find.byType(BottomNavigationBar), findsNothing);
@@ -236,7 +394,7 @@ void main() {
     }
 
     await tester.pumpWidget(Myapp(supabase: client));
-    await tap(find.text('Masuk'));
+    await tap(find.text('Sudah punya akun? Masuk'));
     await tester.tap(find.byType(TextFormField).first);
     await tester.pump();
     expect(tester.testTextInput.isVisible, true);

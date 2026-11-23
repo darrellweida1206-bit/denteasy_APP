@@ -30,6 +30,26 @@ class Slot {
   String get rentang => '${jamWib(mulai)}–${jamWib(selesai)} WIB';
 }
 
+enum StatusSlotJadwal { tersedia, tidakTersedia, lewat }
+
+class SlotJadwal {
+  const SlotJadwal(this.slot, this.status);
+
+  final Slot slot;
+  final StatusSlotJadwal status;
+
+  factory SlotJadwal.fromJson(Map<String, dynamic> data) =>
+      SlotJadwal(Slot.fromJson(data), switch (data['status']) {
+        'available' => StatusSlotJadwal.tersedia,
+        'unavailable' => StatusSlotJadwal.tidakTersedia,
+        'past' => StatusSlotJadwal.lewat,
+        _ => throw const FormatException('Status jam tidak dikenal.'),
+      });
+
+  StatusSlotJadwal statusPada(DateTime sekarang) =>
+      slot.mulai.isAfter(sekarang) ? status : StatusSlotJadwal.lewat;
+}
+
 class Checkout {
   Checkout({
     required List<ItemKeranjang> items,

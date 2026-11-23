@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'denteasy_ui.dart';
+import 'foto_denteasy.dart';
 
 import 'data.dart';
 import 'detail_page.dart';
@@ -102,7 +103,7 @@ class _KeranjangPageState extends State<KeranjangPage> {
                 if (item.layananAktif) ...[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: Image.asset(
+                    child: FotoDentEasy(
                       layanan.gambar,
                       width: 56,
                       height: 56,

@@ -32,7 +32,7 @@ class _JadwalPageState extends State<JadwalPage> {
   int? dokterId;
   DateTime? tanggal;
   Slot? dipilih;
-  List<Slot> slots = [];
+  List<SlotJadwal> slots = [];
   bool loadingDokter = true;
   bool loadingSlot = false;
   String? errorDokter;
@@ -107,18 +107,30 @@ class _JadwalPageState extends State<JadwalPage> {
     try {
       final data = await widget.api.loadJadwal(id, hari, menit);
       if (!mounted || nomor != permintaan) return;
-      final sekarang = DateTime.now();
-      final aktif = data.where((s) => s.mulai.isAfter(sekarang)).toList();
-      setState(() => slots = aktif);
-      if (aktif.isNotEmpty) {
-        kedaluwarsa = Timer(aktif.first.mulai.difference(sekarang), loadJadwal);
-      }
+      setState(() => slots = data);
+      jadwalkanPembaruanJam();
     } catch (_) {
       if (mounted && nomor == permintaan) {
-        setState(() => errorSlot = 'Jam tersedia gagal dimuat.');
+        setState(() => errorSlot = 'Jadwal gagal dimuat.');
       }
     } finally {
       if (mounted && nomor == permintaan) setState(() => loadingSlot = false);
+    }
+  }
+
+  void jadwalkanPembaruanJam() {
+    final sekarang = DateTime.now();
+    for (final jadwal in slots) {
+      final mulai = jadwal.slot.mulai;
+      if (jadwal.statusPada(sekarang) == StatusSlotJadwal.lewat) continue;
+      kedaluwarsa = Timer(mulai.difference(sekarang), () {
+        if (!mounted) return;
+        setState(() {
+          if (dipilih?.mulai.isAfter(DateTime.now()) == false) dipilih = null;
+        });
+        jadwalkanPembaruanJam();
+      });
+      break;
     }
   }
 
@@ -162,6 +174,7 @@ class _JadwalPageState extends State<JadwalPage> {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
+    final sekarang = DateTime.now();
     return Scaffold(
       appBar: AppBar(title: const Text('Pilih Jadwal')),
       body: SafeArea(
@@ -257,23 +270,17 @@ class _JadwalPageState extends State<JadwalPage> {
                     'Tidak ada slot untuk $menit menit. Coba tanggal atau dokter lain. Untuk beberapa layanan, kamu juga bisa membuat dua kunjungan.',
                     ikon: Icons.event_busy_outlined,
                   )
-                else
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
-                    children: [
-                      for (final s in slots)
-                        ChoiceChip(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          label: Text(jamWib(s.mulai)),
-                          selected: dipilih == s,
-                          onSelected: (_) => setState(() => dipilih = s),
-                        ),
-                    ],
-                  ),
+                else ...[
+                  daftarJam(tema, sekarang),
+                  if (!slots.any(
+                    (j) => j.statusPada(sekarang) == StatusSlotJadwal.tersedia,
+                  )) ...[
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Tidak ada jam yang bisa dipilih. Coba tanggal atau dokter lain.',
+                    ),
+                  ],
+                ],
                 if (dipilih != null) Text(dipilih!.rentang),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -285,7 +292,7 @@ class _JadwalPageState extends State<JadwalPage> {
               ],
             ] else
               Text(
-                'Pilih dokter dan tanggal untuk melihat jam yang tersedia.',
+                'Pilih dokter dan tanggal untuk melihat jadwal.',
                 style: TextStyle(color: tema.colorScheme.onSurfaceVariant),
               ),
           ],
@@ -300,6 +307,62 @@ class _JadwalPageState extends State<JadwalPage> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget daftarJam(ThemeData tema, DateTime sekarang) {
+    return LayoutBuilder(
+      builder: (context, ukuran) {
+        const jarak = 10.0;
+        final kolom = switch (ukuran.maxWidth) {
+          >= 520 => 4,
+          >= 270 => 3,
+          >= 160 => 2,
+          _ => 1,
+        };
+        final lebar = (ukuran.maxWidth - (kolom - 1) * jarak) / kolom;
+        return Wrap(
+          alignment: WrapAlignment.center,
+          spacing: jarak,
+          runSpacing: 8,
+          children: [
+            for (final jadwal in slots)
+              SizedBox(width: lebar, child: chipJam(tema, jadwal, sekarang)),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget chipJam(ThemeData tema, SlotJadwal jadwal, DateTime sekarang) {
+    final slot = jadwal.slot;
+    final jam = jamWib(slot.mulai);
+    final keterangan = switch (jadwal.statusPada(sekarang)) {
+      StatusSlotJadwal.tersedia => null,
+      StatusSlotJadwal.tidakTersedia => 'Tidak tersedia',
+      StatusSlotJadwal.lewat => 'Sudah lewat',
+    };
+    final tersedia = keterangan == null;
+    return ChoiceChip(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      showCheckmark: false,
+      disabledColor: tema.colorScheme.surfaceContainerHighest,
+      label: Align(
+        heightFactor: 1,
+        child: Text(
+          jam,
+          semanticsLabel: tersedia ? null : '$jam, $keterangan',
+          textAlign: TextAlign.center,
+          style: tersedia
+              ? null
+              : TextStyle(
+                  color: tema.colorScheme.onSurfaceVariant,
+                  decoration: TextDecoration.lineThrough,
+                ),
+        ),
+      ),
+      selected: tersedia && dipilih == slot,
+      onSelected: tersedia ? (_) => setState(() => dipilih = slot) : null,
     );
   }
 }

@@ -97,6 +97,7 @@ class _MyappState extends State<Myapp> {
           : pernahMasuk
           ? LoginPage(supabase: supabase)
           : SplashPage(
+              db: supabase,
               halamanDaftar: RegisterPage(supabase: supabase),
               halamanMasuk: LoginPage(supabase: supabase),
             ),

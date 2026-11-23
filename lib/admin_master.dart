@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'denteasy_ui.dart';
+import 'foto_lokal.dart';
+import 'pemilih_foto.dart';
 
 String namaJenis(String jenis) => switch (jenis) {
   'doctors' => 'dokter',
@@ -54,6 +56,7 @@ class _AdminMasterState extends State<AdminMaster> {
             .select('id,name,is_active')
             .order('name')
       : Future.value(<Map<String, dynamic>>[]);
+  FotoLokal? fileFoto;
   bool sibuk = false;
   String? error;
   Future<void> interval() async {
@@ -130,7 +133,7 @@ class _AdminMasterState extends State<AdminMaster> {
   }
 
   Future<void> simpan() async {
-    if (!form.currentState!.validate()) return;
+    if (sibuk || !form.currentState!.validate()) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -152,26 +155,30 @@ class _AdminMasterState extends State<AdminMaster> {
         ],
       ),
     );
-    if (!mounted || ok != true) return;
+    if (!mounted || ok != true || sibuk) return;
     setState(() {
       sibuk = true;
       error = null;
     });
     try {
+      final data = {...nilai, 'links': links.toList(), 'schedules': jadwal};
+      final file = fileFoto;
+      if (file != null) {
+        data['image_path'] = await file.unggah(widget.db);
+      }
       await widget.db.rpc(
         'admin_save_master',
-        params: {
-          'p_kind': widget.jenis,
-          'p_data': {...nilai, 'links': links.toList(), 'schedules': jadwal},
-        },
+        params: {'p_kind': widget.jenis, 'p_data': data},
       );
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
         setState(() {
-          error = e is PostgrestException
-              ? e.message
-              : 'Gagal menyimpan. Periksa koneksi.';
+          error = switch (e) {
+            StorageException() => pesanUnggahFoto(e),
+            PostgrestException() => e.message,
+            _ => 'Gagal menyimpan. Periksa koneksi.',
+          };
           sibuk = false;
         });
       }
@@ -221,27 +228,19 @@ class _AdminMasterState extends State<AdminMaster> {
               if (layanan) ...[
                 isi('description', 'Deskripsi'),
                 isi('duration_minutes', 'Durasi (menit)', angka: true),
-                DropdownButtonFormField<String>(
-                  initialValue: nilai['image_path'],
-                  decoration: const InputDecoration(
-                    labelText: 'Gambar layanan',
-                  ),
-                  items: [
-                    for (final f in {
-                      'scalling',
-                      'tambal',
-                      'pemutihan',
-                      'cabut',
-                      'perawatan_anak',
-                    })
-                      DropdownMenuItem(
-                        value: 'assets/$f.png',
-                        child: Text(
-                          f == 'scalling' ? 'Scaling' : f.replaceAll('_', ' '),
-                        ),
-                      ),
-                  ],
-                  onChanged: (v) => setState(() => nilai['image_path'] = v),
+                PemilihFoto(
+                  judul: 'Gambar layanan',
+                  foto: nilai['image_path'] as String,
+                  fotoTersimpan:
+                      widget.row?['image_path'] as String? ??
+                      'assets/scalling.png',
+                  file: fileFoto,
+                  aktif: !sibuk,
+                  onFile: (file) => setState(() => fileFoto = file),
+                  onChanged: (foto) => setState(() {
+                    fileFoto = null;
+                    nilai['image_path'] = foto;
+                  }),
                 ),
               ],
               SwitchListTile(

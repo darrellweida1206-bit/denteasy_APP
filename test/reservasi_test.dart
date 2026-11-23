@@ -153,7 +153,15 @@ void main() {
 
       await tap(find.byType(BackButton));
       expect(find.text('Belum ada reservasi mendatang.'), findsOneWidget);
-      expect(find.textContaining('DENT-BARU · Dibatalkan'), findsOneWidget);
+      final teksBatal = find.textContaining('DENT-BARU · Dibatalkan');
+      expect(teksBatal, findsOneWidget);
+      final kartu = find.ancestor(of: teksBatal, matching: find.byType(Card));
+      expect(tester.widget<Card>(kartu).color, isNotNull);
+      final kartuLama = find.ancestor(
+        of: find.textContaining('DENT-LAMA · Jadwal telah berlalu'),
+        matching: find.byType(Card),
+      );
+      expect(tester.widget<Card>(kartuLama).color, isNull);
       await tap(find.text('Akun'));
       await tap(find.byType(Switch));
       await tester.pumpAndSettle(const Duration(seconds: 5));
