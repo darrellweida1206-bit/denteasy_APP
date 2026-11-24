@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'denteasy_ui.dart';
-
-import 'checkout.dart';
-import 'data.dart';
-import 'form_pasien.dart';
-import 'profile_page.dart';
+import 'model_reservasi.dart';
 import 'pembayaran_page.dart';
+import 'profile_page.dart';
 import 'supabase_service.dart';
 
 class RingkasanPage extends StatefulWidget {

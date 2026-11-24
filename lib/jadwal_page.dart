@@ -3,9 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'denteasy_ui.dart';
-
-import 'checkout.dart';
-import 'data.dart';
+import 'model_reservasi.dart';
 import 'ringkasan_page.dart';
 import 'supabase_service.dart';
 
@@ -37,7 +35,7 @@ class _JadwalPageState extends State<JadwalPage> {
   bool loadingSlot = false;
   String? errorDokter;
   String? errorSlot;
-  int permintaan = 0;
+  int permintaanTerakhir = 0;
   Timer? kedaluwarsa;
   int get menit => totalDurasi(widget.items);
 
@@ -93,7 +91,8 @@ class _JadwalPageState extends State<JadwalPage> {
   }
 
   Future<void> loadJadwal() async {
-    final nomor = ++permintaan;
+    // Dokter atau tanggal bisa berubah sebelum jawaban API sebelumnya tiba.
+    final nomorPermintaan = ++permintaanTerakhir;
     final id = dokterId;
     final hari = tanggal;
     kedaluwarsa?.cancel();
@@ -106,15 +105,17 @@ class _JadwalPageState extends State<JadwalPage> {
     if (id == null || hari == null) return;
     try {
       final data = await widget.api.loadJadwal(id, hari, menit);
-      if (!mounted || nomor != permintaan) return;
+      if (!mounted || nomorPermintaan != permintaanTerakhir) return;
       setState(() => slots = data);
       jadwalkanPembaruanJam();
     } catch (_) {
-      if (mounted && nomor == permintaan) {
+      if (mounted && nomorPermintaan == permintaanTerakhir) {
         setState(() => errorSlot = 'Jadwal gagal dimuat.');
       }
     } finally {
-      if (mounted && nomor == permintaan) setState(() => loadingSlot = false);
+      if (mounted && nomorPermintaan == permintaanTerakhir) {
+        setState(() => loadingSlot = false);
+      }
     }
   }
 

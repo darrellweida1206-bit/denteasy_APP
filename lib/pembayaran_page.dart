@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
-
-import 'denteasy_ui.dart';
-
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'checkout.dart';
-import 'data.dart';
+import 'denteasy_ui.dart';
+import 'model_reservasi.dart';
 import 'supabase_service.dart';
 
 class PembayaranPage extends StatefulWidget {
@@ -23,11 +20,12 @@ class PembayaranPage extends StatefulWidget {
 }
 
 class _PembayaranPageState extends State<PembayaranPage> {
+  // Satu ID per checkout, termasuk saat pengguna mengulang setelah koneksi putus.
   final requestId = requestIdBaru();
   String? metode;
   String? pesan;
   bool memproses = false;
-  bool perluCek = false;
+  bool menungguKepastian = false;
   PerbaikanCheckout? perbaikan;
 
   Future<void> konfirmasi() async {
@@ -56,15 +54,16 @@ class _PembayaranPageState extends State<PembayaranPage> {
       if (!mounted) return;
       if (error.code == 'P0001') {
         final teks = error.message.toLowerCase();
-        perbaikan =
+        final masalahJadwal =
             teks.contains('jadwal') ||
-                teks.contains('slot') ||
-                teks.contains('jam kunjungan') ||
-                teks.contains('dokter')
+            teks.contains('slot') ||
+            teks.contains('jam kunjungan') ||
+            teks.contains('dokter');
+        perbaikan = masalahJadwal
             ? PerbaikanCheckout.jadwal
             : PerbaikanCheckout.layanan;
         setState(() {
-          perluCek = false;
+          menungguKepastian = false;
           pesan = error.message;
         });
       } else {
@@ -79,7 +78,7 @@ class _PembayaranPageState extends State<PembayaranPage> {
 
   void responsBelumPasti() {
     setState(() {
-      perluCek = true;
+      menungguKepastian = true;
       pesan = 'Konfirmasi belum diterima. Periksa koneksi dan coba lagi untuk memeriksa transaksi yang sama.';
     });
   }
@@ -151,7 +150,9 @@ class _PembayaranPageState extends State<PembayaranPage> {
                             title: Text(pilihan),
                             value: pilihan,
                             enabled:
-                                !memproses && !perluCek && perbaikan == null,
+                                !memproses &&
+                                !menungguKepastian &&
+                                perbaikan == null,
                           ),
                         ),
                       ),
@@ -195,7 +196,7 @@ class _PembayaranPageState extends State<PembayaranPage> {
                   child: Text(
                     memproses
                         ? 'Memproses…'
-                        : perluCek
+                        : menungguKepastian
                         ? 'Coba lagi'
                         : 'Konfirmasi pembayaran simulasi',
                     textAlign: TextAlign.center,

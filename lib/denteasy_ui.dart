@@ -259,3 +259,82 @@ class IkonDentEasy extends StatelessWidget {
     );
   }
 }
+
+const fotoLayarAwal = 'assets/gigi.png';
+const fotoLayarMasuk = 'assets/dentist.jpg';
+const fotoBawaan = {
+  fotoLayarAwal: 'Pemeriksaan gigi',
+  fotoLayarMasuk: 'Dokter gigi',
+  'assets/scalling.png': 'Scaling',
+  'assets/tambal.png': 'Tambal gigi',
+  'assets/pemutihan.png': 'Pemutihan gigi',
+  'assets/cabut.png': 'Cabut gigi',
+  'assets/perawatan_anak.png': 'Perawatan anak',
+};
+
+final dekorasiGradasiFoto = BoxDecoration(
+  gradient: LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [
+      Colors.blue.withValues(alpha: .3),
+      Colors.blue.shade900.withValues(alpha: .85),
+    ],
+  ),
+);
+
+bool tautanFotoValid(String foto) =>
+    RegExp(r'^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/[^\s]*$').hasMatch(foto) &&
+    foto.length <= 2048 &&
+    Uri.tryParse(foto)?.hasAuthority == true;
+
+class FotoDentEasy extends StatelessWidget {
+  const FotoDentEasy(
+    this.foto, {
+    super.key,
+    this.width,
+    this.height,
+    this.fit = BoxFit.cover,
+    this.errorBuilder,
+  });
+
+  final String foto;
+  final double? width;
+  final double? height;
+  final BoxFit fit;
+  final ImageErrorWidgetBuilder? errorBuilder;
+
+  @override
+  Widget build(BuildContext context) => Image(
+    image: tautanFotoValid(foto) ? NetworkImage(foto) : AssetImage(foto),
+    width: width,
+    height: height,
+    fit: fit,
+    errorBuilder: errorBuilder,
+    excludeFromSemantics: true,
+  );
+}
+
+String? validasiEmail(String? nilai) {
+  final email = nilai?.trim() ?? '';
+  if (email.isEmpty) return 'Masukkan email.';
+  if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+    return 'Format email belum valid.';
+  }
+  return null;
+}
+
+String? validasiNama(String? nilai) {
+  if (nilai == null || nilai.trim().isEmpty) return 'Masukkan nama lengkap.';
+  return null;
+}
+
+String? validasiTelepon(String? nilai) {
+  final input = nilai?.trim() ?? '';
+  if (input.isEmpty) return 'Masukkan nomor telepon.';
+  final telepon = input.replaceAll(RegExp(r'[\s()-]'), '');
+  if (!RegExp(r'^\+?[0-9]{8,15}$').hasMatch(telepon)) {
+    return 'Masukkan nomor telepon dengan 8 sampai 15 angka.';
+  }
+  return null;
+}

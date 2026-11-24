@@ -1,0 +1,308 @@
+import 'dart:math';
+
+class Layanan {
+  const Layanan({
+    required this.id,
+    required this.nama,
+    required this.deskripsi,
+    required this.gambar,
+    required this.harga,
+    required this.durasi,
+  });
+
+  final int id;
+  final String nama;
+  final String deskripsi;
+  final String gambar;
+  final int harga;
+  final int durasi;
+
+  factory Layanan.fromJson(Map<String, dynamic> json) => Layanan(
+    id: json['id'] as int,
+    nama: json['name'] as String,
+    deskripsi: json['description'] as String,
+    gambar: json['image_path'] as String,
+    harga: json['price'] as int,
+    durasi: json['duration_minutes'] as int,
+  );
+}
+
+class Addon {
+  const Addon({required this.id, required this.nama, required this.harga});
+
+  final int id;
+  final String nama;
+  final int harga;
+
+  factory Addon.fromJson(Map<String, dynamic> json) => Addon(
+    id: json['id'] as int,
+    nama: json['name'] as String,
+    harga: json['price'] as int,
+  );
+}
+
+class ItemKeranjang {
+  ItemKeranjang({
+    this.id,
+    required this.layanan,
+    required List<Addon> addons,
+    this.layananAktif = true,
+    this.addonTidakAktif = false,
+  }) : addons = List.unmodifiable(addons);
+
+  // Reservasi langsung belum memiliki ID baris keranjang.
+  final int? id;
+  final Layanan layanan;
+  final List<Addon> addons;
+  final bool layananAktif;
+  final bool addonTidakAktif;
+
+  bool get bisaDipesan => layananAktif && !addonTidakAktif;
+
+  int get total {
+    int harga = layanan.harga;
+    for (final addon in addons) {
+      harga += addon.harga;
+    }
+    return harga;
+  }
+
+  factory ItemKeranjang.fromJson(Map<String, dynamic> json) {
+    final layanan = json['services'] as Map<String, dynamic>?;
+    final addons = <Addon>[];
+    final pilihan = json['cart_item_addons'] as List;
+    for (final baris in pilihan) {
+      final addon = baris['addons'] as Map<String, dynamic>?;
+      if (addon != null) addons.add(Addon.fromJson(addon));
+    }
+
+    final relasi = layanan?['service_addons'];
+    var addonTidakAktif = addons.length != pilihan.length;
+    if (relasi is List) {
+      final idDiLayanan = {for (final baris in relasi) baris['addon_id']};
+      addonTidakAktif =
+          addonTidakAktif || addons.any((a) => !idDiLayanan.contains(a.id));
+    }
+
+    // RLS menyembunyikan master yang dinonaktifkan. Baris keranjang tetap
+    // ditampilkan supaya pasien bisa menghapus item atau memperbaiki add-on.
+    return ItemKeranjang(
+      id: json['id'] as int,
+      layanan: layanan == null
+          ? Layanan(
+              id: json['service_id'] as int,
+              nama: 'Layanan tidak tersedia',
+              deskripsi: '',
+              gambar: '',
+              harga: 0,
+              durasi: 0,
+            )
+          : Layanan.fromJson(layanan),
+      addons: addons,
+      layananAktif: layanan != null,
+      addonTidakAktif: addonTidakAktif,
+    );
+  }
+}
+
+int totalHarga(List<ItemKeranjang> items) {
+  int hasil = 0;
+  for (final item in items) {
+    hasil += item.total;
+  }
+  return hasil;
+}
+
+int totalDurasi(List<ItemKeranjang> items) {
+  int hasil = 0;
+  for (final item in items) {
+    hasil += item.layanan.durasi;
+  }
+  return hasil;
+}
+
+String formattingHarga(int harga) {
+  String angka = harga.toString();
+  String hasil = '';
+  int hitung = 0;
+  for (int i = angka.length - 1; i >= 0; i--) {
+    hasil = angka[i] + hasil;
+    hitung++;
+    if (hitung % 3 == 0 && i != 0) {
+      hasil = '.$hasil';
+    }
+  }
+  return 'Rp $hasil';
+}
+
+// WIB selalu UTC+7. Konversi hanya untuk tampilan dan tanggal klinik.
+DateTime waktuWib(DateTime waktu) =>
+    waktu.toUtc().add(const Duration(hours: 7));
+String duaDigit(int nilai) => nilai.toString().padLeft(2, '0');
+String tanggalApi(DateTime tanggal) =>
+    '${tanggal.year}-${duaDigit(tanggal.month)}-${duaDigit(tanggal.day)}';
+String tanggalKlinik(DateTime tanggal) =>
+    '${duaDigit(tanggal.day)}/${duaDigit(tanggal.month)}/${tanggal.year}';
+String jamWib(DateTime waktu) {
+  final wib = waktuWib(waktu);
+  return '${duaDigit(wib.hour)}.${duaDigit(wib.minute)}';
+}
+
+class Slot {
+  const Slot(this.mulai, this.selesai);
+  final DateTime mulai;
+  final DateTime selesai;
+  factory Slot.fromJson(Map<String, dynamic> data) => Slot(
+    DateTime.parse(data['start_at'] as String).toUtc(),
+    DateTime.parse(data['end_at'] as String).toUtc(),
+  );
+  DateTime get batasBatal => mulai.subtract(const Duration(hours: 2));
+  String get aturanBatal => DateTime.now().isAfter(batasBatal)
+      ? 'Pembatalan mandiri sudah ditutup. Hubungi klinik untuk bantuan.'
+      : 'Batas pembatalan mandiri · ${tanggalKlinik(waktuWib(batasBatal))} pukul ${jamWib(batasBatal)} WIB';
+  String get rentang => '${jamWib(mulai)}–${jamWib(selesai)} WIB';
+}
+
+enum StatusSlotJadwal { tersedia, tidakTersedia, lewat }
+
+class SlotJadwal {
+  const SlotJadwal(this.slot, this.status);
+
+  final Slot slot;
+  final StatusSlotJadwal status;
+
+  factory SlotJadwal.fromJson(Map<String, dynamic> data) =>
+      SlotJadwal(Slot.fromJson(data), switch (data['status']) {
+        'available' => StatusSlotJadwal.tersedia,
+        'unavailable' => StatusSlotJadwal.tidakTersedia,
+        'past' => StatusSlotJadwal.lewat,
+        _ => throw const FormatException('Status jam tidak dikenal.'),
+      });
+
+  StatusSlotJadwal statusPada(DateTime sekarang) =>
+      slot.mulai.isAfter(sekarang) ? status : StatusSlotJadwal.lewat;
+}
+
+class Checkout {
+  Checkout({
+    required List<ItemKeranjang> items,
+    required this.dokterId,
+    required this.namaDokter,
+    required this.slot,
+  }) : items = List.unmodifiable(items);
+  final List<ItemKeranjang> items;
+  final int dokterId;
+  final String namaDokter;
+  final Slot slot;
+  int get total => totalHarga(items);
+  int get menit => totalDurasi(items);
+  int get deposit => total * 3 ~/ 10;
+}
+
+String requestIdBaru() {
+  final acak = Random.secure();
+  final bytes = List.generate(16, (_) => acak.nextInt(256));
+  // UUID versi 4 untuk satu percobaan konfirmasi, termasuk semua retry.
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+}
+
+enum PerbaikanCheckout { jadwal, layanan }
+
+const labelStatusReservasi = {
+  'confirmed': 'Terkonfirmasi',
+  'completed': 'Selesai',
+  'cancelled': 'Dibatalkan',
+  'no_show': 'Tidak hadir',
+};
+
+// Tanggal kalender klinik. UTC menjaga aritmetika hari bebas dari zona perangkat.
+DateTime hariKunjungan(DateTime waktu) {
+  final wib = waktuWib(waktu);
+  return DateTime.utc(wib.year, wib.month, wib.day);
+}
+
+Map<DateTime, List<T>> kelompokKunjungan<T>(
+  Iterable<T> data,
+  DateTime Function(T) mulai, {
+  bool hariTerbaruDulu = false,
+}) {
+  final hasil = <DateTime, List<T>>{};
+  for (final item in data) {
+    final hari = hariKunjungan(mulai(item));
+    hasil.putIfAbsent(hari, () => <T>[]).add(item);
+  }
+  final hari = hasil.keys.toList()
+    ..sort((a, b) => hariTerbaruDulu ? b.compareTo(a) : a.compareTo(b));
+  final terurut = <DateTime, List<T>>{};
+  for (final tanggal in hari) {
+    final kunjungan = hasil[tanggal]!;
+    kunjungan.sort((a, b) => mulai(a).compareTo(mulai(b)));
+    terurut[tanggal] = kunjungan;
+  }
+  return terurut;
+}
+
+class Reservasi {
+  Reservasi.fromJson(Map<String, dynamic> data)
+    : alasan = data['cancel_reason'] as String?,
+      id = data['id'] as String,
+      kode = data['booking_code'] as String,
+      dokter = data['doctor_name'] as String,
+      slot = Slot.fromJson(data),
+      status = data['status'] as String,
+      total = data['total_price'] as int,
+      deposit = data['deposit_amount'] as int,
+      sisaBayar = data['remaining_amount'] as int;
+
+  final String? alasan;
+  bool dapatBatal(DateTime now) =>
+      status == 'confirmed' && !now.isAfter(slot.batasBatal);
+  final String id;
+  final String kode;
+  final String dokter;
+  final Slot slot;
+  final String status;
+  final int total;
+  final int deposit;
+  final int sisaBayar;
+
+  String get jadwal =>
+      '${tanggalKlinik(waktuWib(slot.mulai))} · ${slot.rentang}';
+  bool mendatang(DateTime sekarang) =>
+      status == 'confirmed' && slot.mulai.isAfter(sekarang);
+
+  String labelStatus(DateTime sekarang) {
+    // Waktu membedakan jadwal terkonfirmasi. Hasil akhir berasal dari klinik.
+    if (status != 'confirmed') {
+      return labelStatusReservasi[status] ?? status;
+    }
+    if (slot.mulai.isAfter(sekarang)) return labelStatusReservasi['confirmed']!;
+    if (slot.selesai.isAfter(sekarang)) return 'Jadwal sedang berlangsung';
+    return 'Jadwal telah berlalu';
+  }
+
+  DateTime? perubahanStatusBerikutnya(DateTime sekarang) {
+    if (status != 'confirmed') return null;
+    if (!sekarang.isAfter(slot.batasBatal)) {
+      return slot.batasBatal.add(const Duration(milliseconds: 1));
+    }
+    if (slot.mulai.isAfter(sekarang)) return slot.mulai;
+    if (slot.selesai.isAfter(sekarang)) return slot.selesai;
+    return null;
+  }
+}
+
+class RincianReservasi {
+  RincianReservasi.fromJson(Map<String, dynamic> data)
+    : reservasi = Reservasi.fromJson(data),
+      items = (data['reservation_items'] as List).cast<Map<String, dynamic>>(),
+      metode =
+          (data['payments'] as Map<String, dynamic>?)?['method'] as String?;
+
+  final Reservasi reservasi;
+  final List<Map<String, dynamic>> items;
+  final String? metode;
+}

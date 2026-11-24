@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'admin_foto.dart';
 import 'denteasy_ui.dart';
-import 'foto_lokal.dart';
-import 'pemilih_foto.dart';
 
 String namaJenis(String jenis) => switch (jenis) {
   'doctors' => 'dokter',
@@ -37,7 +36,7 @@ class AdminMaster extends StatefulWidget {
 class _AdminMasterState extends State<AdminMaster> {
   final form = GlobalKey<FormState>();
   late final nilai = Map<String, dynamic>.from(
-    widget.row ?? {'is_active': true, 'image_path': 'assets/scalling.png'},
+    widget.row ?? {'is_active': true},
   );
   bool get dokter => widget.jenis == 'doctors';
   bool get layanan => widget.jenis == 'services';
@@ -59,6 +58,7 @@ class _AdminMasterState extends State<AdminMaster> {
   FotoLokal? fileFoto;
   bool sibuk = false;
   String? error;
+  bool fotoBelumDipilih = false;
   Future<void> interval() async {
     int hari = 1;
     TimeOfDay mulai = const TimeOfDay(hour: 9, minute: 0),
@@ -133,7 +133,13 @@ class _AdminMasterState extends State<AdminMaster> {
   }
 
   Future<void> simpan() async {
-    if (sibuk || !form.currentState!.validate()) return;
+    if (sibuk) return;
+    final formValid = form.currentState!.validate();
+    final foto = nilai['image_path'] as String?;
+    final perluFoto =
+        layanan && fileFoto == null && (foto == null || foto.isEmpty);
+    if (perluFoto) setState(() => fotoBelumDipilih = true);
+    if (!formValid || perluFoto) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -230,18 +236,25 @@ class _AdminMasterState extends State<AdminMaster> {
                 isi('duration_minutes', 'Durasi (menit)', angka: true),
                 PemilihFoto(
                   judul: 'Gambar layanan',
-                  foto: nilai['image_path'] as String,
-                  fotoTersimpan:
-                      widget.row?['image_path'] as String? ??
-                      'assets/scalling.png',
+                  foto: nilai['image_path'] as String?,
+                  fotoTersimpan: widget.row?['image_path'] as String?,
                   file: fileFoto,
                   aktif: !sibuk,
-                  onFile: (file) => setState(() => fileFoto = file),
+                  onFile: (file) => setState(() {
+                    fileFoto = file;
+                    fotoBelumDipilih = false;
+                  }),
                   onChanged: (foto) => setState(() {
                     fileFoto = null;
                     nilai['image_path'] = foto;
+                    fotoBelumDipilih = false;
                   }),
                 ),
+                if (fotoBelumDipilih)
+                  Text(
+                    'Pilih gambar layanan sebelum menyimpan.',
+                    style: TextStyle(color: Theme.of(c).colorScheme.error),
+                  ),
               ],
               SwitchListTile(
                 title: const Text('Aktif untuk pemesanan'),

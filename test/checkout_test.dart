@@ -1,16 +1,165 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
-import 'package:uts_moprog/checkout.dart';
+import 'package:uts_moprog/model_reservasi.dart';
 import 'package:uts_moprog/main.dart';
+import 'package:uts_moprog/jadwal_page.dart';
+import 'package:uts_moprog/supabase_service.dart';
 
 import 'widget_test.dart'
     show clientUji, jsonResponse, pasienA, sesi, ketukTerlihat;
 
 void main() {
+  testWidgets('Jawaban dokter sebelumnya tidak mengganti jadwal terbaru', (
+    tester,
+  ) async {
+    final jawabanLama = Completer<void>();
+    final dokterDiminta = <int>[];
+    final hari = DateTime.now().toUtc().add(const Duration(days: 1));
+    final client = await clientUji(
+      tester,
+      MockClient((request) async {
+        if (request.url.path.endsWith('/available_doctors')) {
+          return jsonResponse(request, [
+            {'id': 1, 'name': 'Dokter A'},
+            {'id': 2, 'name': 'Dokter B'},
+          ]);
+        }
+        expect(request.url.path, endsWith('/get_schedule_slots'));
+        final dokter = jsonDecode(request.body)['p_doctor_id'] as int;
+        dokterDiminta.add(dokter);
+        if (dokter == 1) await jawabanLama.future;
+        final mulai = DateTime.utc(hari.year, hari.month, hari.day, dokter);
+        return jsonResponse(request, [
+          {
+            'start_at': mulai.toIso8601String(),
+            'end_at': mulai.add(const Duration(minutes: 30)).toIso8601String(),
+            'status': 'available',
+          },
+        ]);
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: JadwalPage(
+          items: [
+            ItemKeranjang(
+              layanan: const Layanan(
+                id: 1,
+                nama: 'Uji',
+                deskripsi: '',
+                gambar: '',
+                harga: 100000,
+                durasi: 30,
+              ),
+              addons: [],
+            ),
+          ],
+          email: null,
+          api: SupabaseService(client, 'pasien-a'),
+          onPerbaruiKeranjang: () async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final dropdown = find.byType(DropdownButtonFormField<int>);
+    await ketukTerlihat(tester, dropdown);
+    await ketukTerlihat(tester, find.text('Dokter A').last);
+    await ketukTerlihat(tester, find.text('Pilih tanggal'));
+    final ok = MaterialLocalizations.of(
+      tester.element(find.byType(DatePickerDialog)),
+    ).okButtonLabel;
+    await tester.tap(find.text(ok));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(dokterDiminta, [1]);
+    // Ganti dokter ketika permintaan pertama masih menunggu respons.
+    await tester.tap(dropdown);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Dokter B').last);
+    await tester.pumpAndSettle();
+    expect(dokterDiminta, [1, 2]);
+    expect(find.widgetWithText(ChoiceChip, '09.00'), findsOneWidget);
+    jawabanLama.complete();
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ChoiceChip, '08.00'), findsNothing);
+    expect(find.widgetWithText(ChoiceChip, '09.00'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  test('Relasi add-on lama dan pilihan nonaktif tetap dapat dibedakan', () {
+    final layanan = {
+      'id': 7,
+      'name': 'Uji',
+      'description': '',
+      'image_path': '',
+      'price': 100,
+      'duration_minutes': 30,
+    };
+    final addon = {'id': 3, 'name': 'Tambahan', 'price': 20};
+    ItemKeranjang baca(
+      Map<String, dynamic>? master,
+      Map<String, dynamic>? tambahan,
+    ) => ItemKeranjang.fromJson({
+      'id': 1,
+      'service_id': 7,
+      'services': master,
+      'cart_item_addons': [
+        {'addons': tambahan},
+      ],
+    });
+    expect(baca(layanan, addon).bisaDipesan, isTrue);
+    expect(
+      baca({
+        ...layanan,
+        'service_addons': [
+          {'addon_id': 3},
+        ],
+      }, addon).total,
+      120,
+    );
+    expect(
+      baca({...layanan, 'service_addons': []}, addon).bisaDipesan,
+      isFalse,
+    );
+    expect(baca(layanan, null).bisaDipesan, isFalse);
+    expect(baca(null, addon).bisaDipesan, isFalse);
+  });
+
+  test('Batas pembatalan, jam mulai dan jam selesai mengikuti waktu WIB', () {
+    final mulai = DateTime.utc(2030, 1, 1, 17);
+    final selesai = mulai.add(const Duration(minutes: 30));
+    Reservasi booking(String status) => Reservasi.fromJson({
+      'id': 'uji',
+      'booking_code': 'DENT-UJI',
+      'doctor_name': 'Dokter',
+      'status': status,
+      'start_at': mulai.toIso8601String(),
+      'end_at': selesai.toIso8601String(),
+      'total_price': 100,
+      'deposit_amount': 30,
+      'remaining_amount': 70,
+    });
+    final kunjungan = booking('confirmed');
+    final batas = mulai.subtract(const Duration(hours: 2));
+    expect(kunjungan.dapatBatal(batas), isTrue);
+    expect(
+      kunjungan.dapatBatal(batas.add(const Duration(milliseconds: 1))),
+      isFalse,
+    );
+    expect(kunjungan.labelStatus(batas), 'Terkonfirmasi');
+    expect(kunjungan.labelStatus(mulai), 'Jadwal sedang berlangsung');
+    expect(kunjungan.labelStatus(selesai), 'Jadwal telah berlalu');
+    expect(booking('completed').labelStatus(selesai), 'Selesai');
+    expect(booking('cancelled').labelStatus(selesai), 'Dibatalkan');
+    expect(booking('no_show').labelStatus(selesai), 'Tidak hadir');
+  });
+
   for (final dariKeranjang in [false, true]) {
     testWidgets(
       'Checkout ${dariKeranjang ? "keranjang" : "langsung"} dari akun sampai pembatalan',

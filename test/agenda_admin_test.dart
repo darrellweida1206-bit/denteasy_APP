@@ -5,9 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
+import 'package:uts_moprog/admin_foto.dart';
+import 'package:uts_moprog/admin_master.dart';
 import 'package:uts_moprog/admin_page.dart';
-import 'package:uts_moprog/kalender_agenda.dart';
-import 'package:uts_moprog/reservasi.dart';
+import 'package:uts_moprog/admin_reservasi.dart';
+import 'package:uts_moprog/admin_agenda.dart';
+import 'package:uts_moprog/model_reservasi.dart';
 
 import 'widget_test.dart' show clientUji, jsonResponse, ketukTerlihat;
 
@@ -111,10 +114,29 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    int? jumlah(String status) => tester
-        .widgetList<LencanaReservasi>(find.byType(LencanaReservasi))
-        .firstWhere((w) => w.status == status && w.jumlah != null)
-        .jumlah;
+    final ringkasan = find.byType(RingkasanStatusAgenda);
+    for (final ikon in [
+      Icons.event_available_outlined,
+      Icons.task_alt,
+      Icons.event_busy_outlined,
+      Icons.person_off_outlined,
+    ]) {
+      expect(
+        find.descendant(of: ringkasan, matching: find.byIcon(ikon)),
+        findsOneWidget,
+      );
+    }
+    int jumlah(String status) =>
+        tester
+            .widget<RingkasanStatusAgenda>(ringkasan)
+            .jumlahPerStatus[status] ??
+        0;
+    for (final label in labelStatusReservasi.values) {
+      expect(
+        find.descendant(of: ringkasan, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
     expect(jumlah('confirmed'), 1);
     expect(jumlah('no_show'), 1);
     expect(jumlah('cancelled'), 0);
@@ -167,7 +189,13 @@ void main() {
     expect(find.text('Layanan A'), findsNothing);
     await ketukTerlihat(tester, find.byType(BackButton));
     await ketukTerlihat(tester, find.text('Katalog'));
-    await tester.tap(find.text('Add-on'));
+    final atas = find.text('Foto layar awal dan login');
+    final tabAddOn = find.widgetWithText(ChoiceChip, 'Add-on');
+    expect(
+      tester.getBottomLeft(atas).dy,
+      lessThan(tester.getTopLeft(tabAddOn).dy),
+    );
+    await tester.tap(tabAddOn);
     await tester.pump();
     expect(
       tester
@@ -176,6 +204,10 @@ void main() {
       true,
     );
     expect(find.text('Scaling'), findsNothing);
+    expect(
+      tester.getBottomLeft(atas).dy,
+      lessThan(tester.getTopLeft(tabAddOn).dy),
+    );
     await tester.tap(find.text('Layanan'));
     await tester.pump();
     tunggu.complete();
@@ -185,6 +217,95 @@ void main() {
     await ketukTerlihat(tester, find.text('Add-on'));
     expect(find.text('Fluoride'), findsOneWidget);
     expect(permintaanAddon, 1);
+  });
+
+  testWidgets('Tambah layanan meminta gambar dan edit memuat foto tersimpan', (
+    tester,
+  ) async {
+    const layanan = {
+      'id': 27,
+      'name': 'Layanan uji',
+      'description': 'Pemeriksaan',
+      'price': 250000,
+      'duration_minutes': 45,
+      'is_active': true,
+      'image_path': 'assets/tambal.png',
+    };
+    final simpan = <Map<String, dynamic>>[];
+    final db = await clientUji(
+      tester,
+      MockClient((req) async {
+        switch (req.url.path) {
+          case '/rest/v1/addons':
+            return jsonResponse(req, []);
+          case '/rest/v1/rpc/admin_save_master':
+            simpan.add(jsonDecode(req.body) as Map<String, dynamic>);
+            return jsonResponse(req, {});
+          default:
+            throw StateError(req.url.path);
+        }
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Column(
+              children: [
+                for (final ubah in [false, true])
+                  TextButton(
+                    onPressed: () => Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => AdminMaster(
+                          db: db,
+                          jenis: 'services',
+                          row: ubah ? layanan : null,
+                        ),
+                      ),
+                    ),
+                    child: Text(ubah ? 'Buka edit' : 'Buka tambah'),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await ketukTerlihat(tester, find.text('Buka tambah'));
+    final foto = find.byType(PemilihFoto);
+    expect(tester.widget<PemilihFoto>(foto).foto, isNull);
+    expect(find.text('Foto belum dipilih'), findsOneWidget);
+    expect(find.text('scalling.png'), findsNothing);
+    final isian = find.byType(TextFormField);
+    for (final (i, isi) in [
+      'Pemeriksaan baru',
+      '300000',
+      'Perawatan rutin',
+      '30',
+    ].indexed) {
+      await tester.enterText(isian.at(i), isi);
+    }
+    final tombolSimpan = find.text('Simpan pengaturan');
+    await ketukTerlihat(tester, tombolSimpan);
+    expect(
+      find.text('Pilih gambar layanan sebelum menyimpan.'),
+      findsOneWidget,
+    );
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(simpan, isEmpty);
+    await ketukTerlihat(tester, find.text('Pilihan gambar lain'));
+    await ketukTerlihat(tester, find.byType(DropdownButtonFormField<String>));
+    await ketukTerlihat(tester, find.text('Tambal gigi').last);
+    expect(tester.widget<PemilihFoto>(foto).foto, 'assets/tambal.png');
+    expect(find.text('tambal.png'), findsOneWidget);
+    await ketukTerlihat(tester, tombolSimpan);
+    await ketukTerlihat(tester, find.widgetWithText(FilledButton, 'Simpan'));
+    expect(simpan.single['p_kind'], 'services');
+    expect(simpan.single['p_data']['image_path'], 'assets/tambal.png');
+    await ketukTerlihat(tester, find.text('Buka edit'));
+    expect(tester.widget<PemilihFoto>(foto).fotoTersimpan, 'assets/tambal.png');
+    expect(find.text('tambal.png'), findsOneWidget);
   });
 
   testWidgets('Admin mencatat pasien tidak hadir setelah jadwal berakhir', (

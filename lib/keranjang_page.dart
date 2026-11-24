@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'denteasy_ui.dart';
-import 'foto_denteasy.dart';
-
-import 'data.dart';
 import 'detail_page.dart';
 import 'jadwal_page.dart';
+import 'model_reservasi.dart';
 import 'supabase_service.dart';
 
 class KeranjangPage extends StatefulWidget {
@@ -38,6 +36,9 @@ class KeranjangPage extends StatefulWidget {
 
 class _KeranjangPageState extends State<KeranjangPage> {
   final dilewati = <int>{};
+  bool itemDipilih(ItemKeranjang item) =>
+      item.bisaDipesan && !dilewati.contains(item.id);
+
   void editItem(BuildContext context, ItemKeranjang item) {
     Navigator.push(
       context,
@@ -92,7 +93,7 @@ class _KeranjangPageState extends State<KeranjangPage> {
                   children: [
                     Checkbox(
                       semanticLabel: 'Pilih ${layanan.nama}',
-                      value: item.bisaDipesan && !dilewati.contains(item.id),
+                      value: itemDipilih(item),
                       onChanged: !item.bisaDipesan
                           ? null
                           : (v) => setState(() {
@@ -184,9 +185,7 @@ class _KeranjangPageState extends State<KeranjangPage> {
 
   @override
   Widget build(BuildContext context) {
-    final pilihan = widget.items
-        .where((i) => i.bisaDipesan && !dilewati.contains(i.id))
-        .toList();
+    final pilihan = widget.items.where(itemDipilih).toList();
     final bisaDipesan = !widget.loading && !widget.gagal && pilihan.isNotEmpty;
     return Scaffold(
       appBar: AppBar(

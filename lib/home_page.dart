@@ -3,12 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'denteasy_ui.dart';
-import 'foto_denteasy.dart';
-
-import 'data.dart';
 import 'detail_page.dart';
-import 'detail_reservasi_page.dart';
-import 'reservasi.dart';
+import 'model_reservasi.dart';
+import 'reservasi_pasien_page.dart';
 import 'supabase_service.dart';
 
 class HomePage extends StatefulWidget {

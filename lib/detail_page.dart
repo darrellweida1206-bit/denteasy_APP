@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'denteasy_ui.dart';
-import 'foto_denteasy.dart';
-
-import 'data.dart';
 import 'jadwal_page.dart';
+import 'model_reservasi.dart';
 import 'supabase_service.dart';
 
 class DetailPage extends StatefulWidget {
@@ -58,17 +56,19 @@ class _DetailPageState extends State<DetailPage> {
       );
       if (!mounted) return;
       final item = items.isEmpty ? null : items.single;
-      final idAktif = pilihan.map((addon) => addon.id).toSet();
-      final sebelumnya =
+      final idAddonAktif = pilihan.map((addon) => addon.id).toSet();
+      final idTersimpan =
           item?.addons.map((addon) => addon.id).toSet() ?? <int>{};
+      final pilihanYangMasihAktif = idTersimpan.intersection(idAddonAktif);
       setState(() {
         addons = pilihan;
         adaDiKeranjang = item != null;
         addonTidakAktif =
-            item?.addonTidakAktif == true || !idAktif.containsAll(sebelumnya);
+            item?.addonTidakAktif == true ||
+            !idAddonAktif.containsAll(idTersimpan);
         addonDipilih
           ..clear()
-          ..addAll(sebelumnya.intersection(idAktif));
+          ..addAll(pilihanYangMasihAktif);
       });
     } catch (_) {
       if (mounted) setState(() => gagalMuat = true);

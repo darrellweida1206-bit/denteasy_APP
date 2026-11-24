@@ -8,8 +8,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uts_moprog/main.dart';
-import 'package:uts_moprog/admin_page.dart';
-import 'package:uts_moprog/foto_denteasy.dart';
+import 'package:uts_moprog/admin_agenda.dart';
+import 'package:uts_moprog/admin_foto.dart';
+import 'package:uts_moprog/akun_page.dart';
+import 'package:uts_moprog/denteasy_ui.dart';
 
 final pasienA = {'id': 'pasien-a', 'email': 'pasien.a@example.com'};
 final pasienB = {'id': 'pasien-b', 'email': 'pasien.b@example.com'};
@@ -102,6 +104,43 @@ class PemilihFileUji extends FileSelectorPlatform {
 }
 
 void main() {
+  test('Pemilih foto menolak berkas dengan isi yang bukan gambar', () async {
+    final file = XFile.fromData(
+      Uint8List.fromList([0, 1, 2]),
+      name: 'foto.png',
+      path: 'foto.png',
+    );
+    await expectLater(FotoLokal.buka(file), throwsFormatException);
+  });
+
+  testWidgets(
+    'Kata sandi salah mempertahankan form masuk dan menjelaskan kegagalan',
+    (tester) async {
+      final client = await clientUji(
+        tester,
+        MockClient((request) async {
+          if (request.url.path.endsWith('/token')) {
+            return jsonResponse(request, {
+              'code': 'invalid_credentials',
+              'message': 'Invalid login credentials',
+            }, 400);
+          }
+          return jsonResponse(request, {'login_image': fotoLayarMasuk});
+        }),
+      );
+      await tester.pumpWidget(MaterialApp(home: LoginPage(supabase: client)));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextFormField).first,
+        'uji@example.com',
+      );
+      await tester.enterText(find.byType(TextFormField).last, 'pengujian');
+      await ketukTerlihat(tester, find.widgetWithText(FilledButton, 'Masuk'));
+      expect(find.text('Email atau kata sandi keliru.'), findsOneWidget);
+      expect(client.auth.currentSession, isNull);
+    },
+  );
+
   testWidgets('Akun petugas membuka praktik dan mengganti foto pelanggan', (
     tester,
   ) async {
@@ -192,7 +231,7 @@ void main() {
     await tester.pumpWidget(Myapp(supabase: client));
     await tester.pumpAndSettle();
     expect(find.text('Admin Ringkasan'), findsOneWidget);
-    expect(find.byType(LencanaReservasi), findsNWidgets(4));
+    expect(find.byType(RingkasanStatusAgenda), findsOneWidget);
     await ketukTerlihat(tester, find.text('Reservasi'));
     expect(
       find.text('Jadwal lewat · hasil kunjungan belum dicatat'),

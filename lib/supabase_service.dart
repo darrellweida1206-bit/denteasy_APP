@@ -1,8 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'checkout.dart';
-import 'data.dart';
-import 'reservasi.dart';
+import 'model_reservasi.dart';
 
 class SupabaseService {
   const SupabaseService(this.supabase, this.userId);

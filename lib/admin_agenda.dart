@@ -1,7 +1,153 @@
 import 'package:flutter/material.dart';
 
-import 'checkout.dart';
-import 'reservasi.dart';
+import 'admin_reservasi.dart';
+import 'denteasy_ui.dart';
+import 'model_reservasi.dart';
+
+List<Widget> ringkasanAgenda(
+  BuildContext context,
+  List<Map<String, dynamic>> rows, {
+  required DateTime awalAgenda,
+  required DateTime? hariAgenda,
+  required bool hanyaTinjau,
+  required void Function(DateTime, DateTime?) periodeAgenda,
+  required ValueChanged<DateTime?> pilihHari,
+  required ValueChanged<bool> pilihTinjau,
+  required Widget Function(Map<String, dynamic>) kartu,
+}) {
+  final now = DateTime.now();
+  final akhir = awalAgenda.add(const Duration(days: 7));
+  final kelompok = kelompokKunjungan(
+    rows,
+    (r) => DateTime.parse(r['start_at']),
+  );
+  final periode = {
+    for (final e in kelompok.entries)
+      if (!e.key.isBefore(awalAgenda) && e.key.isBefore(akhir)) e.key: e.value,
+  };
+  final tampilan = {
+    for (final e in periode.entries)
+      if (hariAgenda == null || hariAgenda == e.key) e.key: e.value,
+  };
+  final kunjungan = tampilan.values.expand((v) => v);
+  bool perluTinjau(Map<String, dynamic> r) =>
+      r['status'] == 'confirmed' && !DateTime.parse(r['end_at']).isAfter(now);
+  final untukDitinjau = kunjungan.where(perluTinjau).length;
+  final jumlahPerStatus = <String, int>{};
+  for (final reservasi in kunjungan) {
+    final status = reservasi['status'] as String;
+    jumlahPerStatus[status] = (jumlahPerStatus[status] ?? 0) + 1;
+  }
+  final tema = Theme.of(context);
+  return [
+    KalenderAgenda(
+      awal: awalAgenda,
+      pilihan: hariAgenda,
+      jumlah: {for (final e in periode.entries) e.key: e.value.length},
+      pindahPeriode: periodeAgenda,
+      pilihHari: pilihHari,
+    ),
+    const SizedBox(height: 16),
+    Text(
+      hariAgenda == null
+          ? 'Status dalam tujuh hari'
+          : MaterialLocalizations.of(context).formatFullDate(hariAgenda),
+      style: tema.textTheme.titleMedium,
+    ),
+    const SizedBox(height: 8),
+    RingkasanStatusAgenda(jumlahPerStatus: jumlahPerStatus),
+    if (untukDitinjau > 0 || hanyaTinjau) ...[
+      const SizedBox(height: 4),
+      CheckboxListTile(
+        value: hanyaTinjau,
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        title: Text('Perlu ditinjau ($untukDitinjau)'),
+        onChanged: (dipilih) => pilihTinjau(dipilih == true),
+      ),
+    ],
+    const SizedBox(height: 16),
+    if (kunjungan.isEmpty || (hanyaTinjau && untukDitinjau == 0))
+      const PesanPanel(
+        'Tidak ada kunjungan untuk pilihan ini.',
+        ikon: Icons.event_outlined,
+      ),
+    for (final hari in tampilan.entries)
+      if (!hanyaTinjau || hari.value.any(perluTinjau)) ...[
+        if (hariAgenda == null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              MaterialLocalizations.of(context).formatFullDate(hari.key),
+              style: tema.textTheme.titleMedium,
+            ),
+          ),
+        for (final r in hari.value)
+          if (!hanyaTinjau || perluTinjau(r)) kartu(r),
+      ],
+  ];
+}
+
+class RingkasanStatusAgenda extends StatelessWidget {
+  const RingkasanStatusAgenda({super.key, required this.jumlahPerStatus});
+
+  final Map<String, int> jumlahPerStatus;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+
+    Widget status(String kode) {
+      final (_, warna, ikon) = tampilanStatusReservasi(kode);
+      final jumlah = jumlahPerStatus[kode] ?? 0;
+      return Expanded(
+        child: MergeSemantics(
+          child: Row(
+            children: [
+              ExcludeSemantics(child: Icon(ikon, size: 18, color: warna)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  labelStatusReservasi[kode]!,
+                  style: tema.textTheme.bodyMedium,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                '$jumlah',
+                style: tema.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Panel(
+      child: Column(
+        children: [
+          Row(
+            children: [
+              status('confirmed'),
+              const SizedBox(width: 16),
+              status('completed'),
+            ],
+          ),
+          const Divider(height: 24),
+          Row(
+            children: [
+              status('cancelled'),
+              const SizedBox(width: 16),
+              status('no_show'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class KalenderAgenda extends StatelessWidget {
   const KalenderAgenda({
