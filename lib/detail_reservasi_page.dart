@@ -113,7 +113,9 @@ class _DetailReservasiPageState extends State<DetailReservasiPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Panel(
-          color: data.mendatang(sekarang)
+          color: data.status == 'no_show'
+              ? latarTidakHadir
+              : data.mendatang(sekarang)
               ? tema.colorScheme.primaryContainer
               : null,
           child: Column(
@@ -122,9 +124,11 @@ class _DetailReservasiPageState extends State<DetailReservasiPage> {
               Text(
                 data.labelStatus(sekarang),
                 style: tema.textTheme.titleMedium?.copyWith(
-                  color: data.status == 'cancelled'
-                      ? tema.colorScheme.error
-                      : tema.colorScheme.primary,
+                  color: switch (data.status) {
+                    'cancelled' => tema.colorScheme.error,
+                    'no_show' => warnaTidakHadir,
+                    _ => tema.colorScheme.primary,
+                  },
                 ),
               ),
               const SizedBox(height: 12),

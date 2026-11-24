@@ -191,11 +191,11 @@ void main() {
     );
     await tester.pumpWidget(Myapp(supabase: client));
     await tester.pumpAndSettle();
-    expect(find.text('Admin · Ringkasan'), findsOneWidget);
-    expect(find.byType(LencanaReservasi), findsNWidgets(3));
+    expect(find.text('Admin Ringkasan'), findsOneWidget);
+    expect(find.byType(LencanaReservasi), findsNWidgets(4));
     await ketukTerlihat(tester, find.text('Reservasi'));
     expect(
-      find.text('Jadwal lewat · menunggu ditandai selesai'),
+      find.text('Jadwal lewat · hasil kunjungan belum dicatat'),
       findsOneWidget,
     );
     final filter = find.widgetWithText(
@@ -296,6 +296,13 @@ void main() {
       );
       await tester.tap(find.text('Daftar'));
       await tester.pumpAndSettle();
+      await ketukTerlihat(tester, find.text('Sudah punya akun?'));
+      expect(find.text('Daftar akun DentEasy'), findsOneWidget);
+      await ketukTerlihat(tester, find.widgetWithText(TextButton, 'Masuk'));
+      expect(find.text('Masuk ke DentEasy'), findsOneWidget);
+      await ketukTerlihat(tester, find.byType(BackButton));
+      await ketukTerlihat(tester, find.text('Daftar'));
+
       final fields = find.byType(TextFormField);
       await tester.enterText(fields.at(0), 'Pasien A');
       await tester.enterText(fields.at(1), '081234567890');
@@ -394,7 +401,10 @@ void main() {
     }
 
     await tester.pumpWidget(Myapp(supabase: client));
-    await tap(find.text('Sudah punya akun? Masuk'));
+    await tester.tap(find.text('Sudah punya akun?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Daftar'), findsOneWidget);
+    await tap(find.widgetWithText(TextButton, 'Masuk'));
     await tester.tap(find.byType(TextFormField).first);
     await tester.pump();
     expect(tester.testTextInput.isVisible, true);
@@ -583,6 +593,15 @@ void main() {
       await tester.pumpAndSettle();
       await tap(find.byIcon(Icons.shopping_cart));
       expect(find.text('1 layanan dipilih'), findsOneWidget);
+      final centangLayanan = find.byWidgetPredicate(
+        (widget) =>
+            widget is Checkbox &&
+            widget.semanticLabel == 'Pilih Scaling & Cleaning',
+      );
+      expect(
+        tester.getCenter(centangLayanan).dy,
+        closeTo(tester.getCenter(find.byType(FotoDentEasy)).dy, 0.1),
+      );
       expect(find.text('Estimasi total Rp 450.000 · 45 menit'), findsOneWidget);
       expect(find.text('Anestesi lokal'), findsOneWidget);
 

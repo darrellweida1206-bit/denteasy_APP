@@ -162,6 +162,22 @@ void main() {
         matching: find.byType(Card),
       );
       expect(tester.widget<Card>(kartuLama).color, isNull);
+      lama['status'] = 'completed';
+      await tap(find.byTooltip('Muat ulang reservasi'));
+      final selesai = find.ancestor(
+        of: find.textContaining('DENT-LAMA · Selesai'),
+        matching: find.byType(Card),
+      );
+      expect(
+        tester.widget<Card>(selesai).color,
+        Theme.of(tester.element(selesai)).colorScheme.primaryContainer,
+      );
+      lama['status'] = 'no_show';
+      await tap(find.byTooltip('Muat ulang reservasi'));
+      await tap(find.textContaining('DENT-LAMA · Tidak hadir'));
+      expect(find.text('Tidak hadir'), findsOneWidget);
+      expect(find.text('Batalkan reservasi'), findsNothing);
+      await tap(find.byType(BackButton));
       await tap(find.text('Akun'));
       await tap(find.byType(Switch));
       await tester.pumpAndSettle(const Duration(seconds: 5));

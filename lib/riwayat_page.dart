@@ -82,37 +82,49 @@ class _RiwayatPageState extends State<RiwayatPage> {
   Widget kartu(Reservasi reservasi, DateTime sekarang) {
     final tema = Theme.of(context);
     final status = reservasi.labelStatus(sekarang);
-    final batal = reservasi.status == 'cancelled';
     final warna = tema.colorScheme;
+    final (latar, aksen, ikon) = switch (reservasi.status) {
+      'completed' => (warna.primaryContainer, warna.primary, Icons.task_alt),
+      'cancelled' => (
+        Color.alphaBlend(
+          warna.errorContainer.withValues(alpha: .42),
+          warna.surface,
+        ),
+        warna.error,
+        Icons.event_busy_outlined,
+      ),
+      'no_show' => (
+        latarTidakHadir,
+        warnaTidakHadir,
+        Icons.person_off_outlined,
+      ),
+      _ => (
+        null,
+        warna.primary,
+        reservasi.mendatang(sekarang)
+            ? Icons.event_available_outlined
+            : Icons.history,
+      ),
+    };
     return Card(
-      color: batal
-          ? Color.alphaBlend(
-              warna.errorContainer.withValues(alpha: .42),
-              warna.surface,
-            )
-          : null,
-      shape: batal
+      color: latar,
+      shape: latar != null
           ? RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
-              side: BorderSide(color: warna.error.withValues(alpha: .24)),
+              side: BorderSide(color: aksen.withValues(alpha: .24)),
             )
           : null,
       margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        leading: batal
-            ? SizedBox(
-                width: 42,
-                child: Icon(Icons.event_busy_outlined, color: warna.error),
-              )
-            : IkonDentEasy(
-                reservasi.mendatang(sekarang)
-                    ? Icons.event_available_outlined
-                    : Icons.history,
-              ),
+        leading: latar != null
+            ? SizedBox(width: 42, child: Icon(ikon, color: aksen))
+            : IkonDentEasy(ikon),
         title: Text(reservasi.dokter, style: tema.textTheme.titleMedium),
-        subtitle: Text('${reservasi.jadwal}\n${reservasi.kode} · $status'),
+        subtitle: Text(
+          '${reservasi.mendatang(sekarang) ? reservasi.jadwal : reservasi.slot.rentang}\n${reservasi.kode} · $status',
+        ),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => bukaDetail(reservasi),
       ),
@@ -123,7 +135,11 @@ class _RiwayatPageState extends State<RiwayatPage> {
   Widget build(BuildContext context) {
     final sekarang = DateTime.now();
     final mendatang = daftar.where((r) => r.mendatang(sekarang));
-    final riwayat = daftar.reversed.where((r) => !r.mendatang(sekarang));
+    final riwayat = kelompokKunjungan(
+      daftar.where((r) => !r.mendatang(sekarang)),
+      (r) => r.slot.mulai,
+      hariTerbaruDulu: true,
+    );
     final judulBagian = Theme.of(context).textTheme.titleLarge;
 
     return Scaffold(
@@ -170,7 +186,18 @@ class _RiwayatPageState extends State<RiwayatPage> {
                     'Belum ada riwayat reservasi.',
                     ikon: Icons.history,
                   ),
-                for (final reservasi in riwayat) kartu(reservasi, sekarang),
+                for (final hari in riwayat.entries) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6, bottom: 8),
+                    child: Text(
+                      MaterialLocalizations.of(context)
+                          .formatFullDate(hari.key),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  for (final reservasi in hari.value)
+                    kartu(reservasi, sekarang),
+                ],
               ],
             ],
           ),

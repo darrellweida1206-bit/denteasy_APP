@@ -13,6 +13,17 @@ const fotoBawaan = {
   'assets/perawatan_anak.png': 'Perawatan anak',
 };
 
+final dekorasiGradasiFoto = BoxDecoration(
+  gradient: LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [
+      Colors.blue.withValues(alpha: .3),
+      Colors.blue.shade900.withValues(alpha: .85),
+    ],
+  ),
+);
+
 bool tautanFotoValid(String foto) =>
     RegExp(r'^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/[^\s]*$').hasMatch(foto) &&
     foto.length <= 2048 &&
@@ -90,18 +101,7 @@ class _LatarAutentikasiState extends State<LatarAutentikasi> {
           errorBuilder: (_, _, _) => FotoDentEasy(bawaan),
         ),
       ),
-      DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Colors.blue.withValues(alpha: .3),
-              Colors.blue.shade900.withValues(alpha: .85),
-            ],
-          ),
-        ),
-      ),
+      DecoratedBox(decoration: dekorasiGradasiFoto),
       widget.child,
     ],
   );

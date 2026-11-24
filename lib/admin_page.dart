@@ -7,12 +7,10 @@ import 'checkout.dart';
 import 'data.dart';
 import 'denteasy_ui.dart';
 import 'reservasi.dart';
+import 'kalender_agenda.dart';
+import 'kunjungan_admin.dart';
 
-const statusAdmin = {
-  'confirmed': 'Terkonfirmasi',
-  'completed': 'Selesai',
-  'cancelled': 'Dibatalkan',
-};
+part 'riwayat_pasien_admin.dart';
 
 class LencanaReservasi extends StatelessWidget {
   const LencanaReservasi(this.status, {super.key, this.jumlah});
@@ -32,6 +30,11 @@ class LencanaReservasi extends StatelessWidget {
         const Color(0xFFFBEDEE),
         const Color(0xFF8C303A),
         Icons.event_busy_outlined,
+      ),
+      'no_show' => (
+        latarTidakHadir,
+        warnaTidakHadir,
+        Icons.person_off_outlined,
       ),
       _ => (
         const Color(0xFFEAF2FD),
@@ -53,7 +56,7 @@ class LencanaReservasi extends StatelessWidget {
                 alignment: PlaceholderAlignment.middle,
                 child: Icon(ikon, size: 16, color: teks),
               ),
-              TextSpan(text: '  ${statusAdmin[status] ?? status}'),
+              TextSpan(text: '  ${labelStatusReservasi[status] ?? status}'),
               if (jumlah != null) TextSpan(text: '  $jumlah'),
             ],
           ),
@@ -71,7 +74,7 @@ String? keteranganWaktuAdmin(Reservasi reservasi, DateTime sekarang) {
   }
   return reservasi.slot.selesai.isAfter(sekarang)
       ? 'Jadwal sedang berlangsung'
-      : 'Jadwal lewat · menunggu ditandai selesai';
+      : 'Jadwal lewat · hasil kunjungan belum dicatat';
 }
 
 class AdminPage extends StatefulWidget {
@@ -86,16 +89,29 @@ class _AdminPageState extends State<AdminPage> {
   String katalog = 'services', cari = '', status = '';
   int? dokter;
   DateTime? tanggal;
+  DateTime awalAgenda = hariKunjungan(DateTime.now());
+  DateTime? hariAgenda;
+  bool hanyaTinjau = false;
+  bool cariPasien = false;
+  String kataPasien = '';
+  final dataKatalog = <String, Future<List<Map<String, dynamic>>>>{};
   late Future<List<Map<String, dynamic>>> data = muat();
   static const judul = ['Ringkasan', 'Reservasi', 'Katalog', 'Praktik'];
   String get jenis => tab == 3 ? 'doctors' : katalog;
   Future<List<Map<String, dynamic>>> muat() async {
+    final halaman = tab;
+    final periode = awalAgenda;
+    final tabel = jenis;
     if (await widget.db.rpc('is_clinic_admin') != true) {
       throw StateError('Akses administrator diperlukan.');
     }
-    final tabel = tab < 2 ? 'reservations' : jenis;
+    if (halaman < 2) {
+      return muatKunjunganAdmin(
+        widget.db,
+        awalAgenda: halaman == 0 ? periode : null,
+      );
+    }
     final kolom = switch (tabel) {
-      'reservations' => '*,profiles(full_name,phone)',
       'services' => '*,service_addons(addon_id)',
       'doctors' => '*,doctor_services(service_id),doctor_schedules(day_of_week,start_time,end_time)',
       _ => '*',
@@ -103,20 +119,42 @@ class _AdminPageState extends State<AdminPage> {
     final hasil = <Map<String, dynamic>>[];
     for (int awal = 0; ; awal += 200) {
       final query = widget.db.from(tabel).select(kolom);
-      final urutan = tabel == 'reservations'
-          ? query.order('start_at').order('id')
-          : query.order('id');
+      final urutan = query.order('id');
       final batch = await urutan.range(awal, awal + 199);
       hasil.addAll(batch);
       if (batch.length < 200) return hasil;
     }
   }
 
-  void refresh() => setState(() => data = muat());
+  void refresh() => setState(() {
+    data = muat();
+    if (tab == 2) dataKatalog[katalog] = data;
+  });
+
+  void pilihKatalog(String baru) {
+    if (katalog == baru) return;
+    setState(() {
+      katalog = baru;
+      data = dataKatalog.putIfAbsent(baru, muat);
+    });
+  }
+
+  void periodeAgenda(DateTime awal, DateTime? hari) {
+    setState(() {
+      final berubah = awalAgenda != awal;
+      awalAgenda = awal;
+      hariAgenda = hari;
+      hanyaTinjau = false;
+      if (berubah) data = muat();
+    });
+  }
+
   void navigasi(int i) {
     setState(() {
+      if (tab == 2) dataKatalog.clear();
       tab = i;
       data = muat();
+      if (tab == 2) dataKatalog[katalog] = data;
     });
   }
 
@@ -127,7 +165,10 @@ class _AdminPageState extends State<AdminPage> {
         builder: (_) => AdminMaster(db: widget.db, jenis: jenis, row: row),
       ),
     );
-    if (mounted && berubah == true) refresh();
+    if (mounted && berubah == true) {
+      dataKatalog.clear();
+      refresh();
+    }
   }
 
   Future<void> detail(Map<String, dynamic> r) async {
@@ -171,64 +212,149 @@ class _AdminPageState extends State<AdminPage> {
 
   List<Widget> daftar(List<Map<String, dynamic>> rows) {
     final now = DateTime.now();
-    final hari = tanggalApi(waktuWib(now));
     if (tab == 0) {
-      final berikut = rows
-          .where((r) => Reservasi.fromJson(r).mendatang(now))
-          .take(5);
-      final hariIni = rows
-          .where(
-            (r) => tanggalApi(waktuWib(DateTime.parse(r['start_at']))) == hari,
-          )
-          .toList();
+      final akhir = awalAgenda.add(const Duration(days: 7));
+      final kelompok = kelompokKunjungan(
+        rows,
+        (r) => DateTime.parse(r['start_at']),
+      );
+      final periode = {
+        for (final e in kelompok.entries)
+          if (!e.key.isBefore(awalAgenda) && e.key.isBefore(akhir))
+            e.key: e.value,
+      };
+      final tampilan = {
+        for (final e in periode.entries)
+          if (hariAgenda == null || hariAgenda == e.key) e.key: e.value,
+      };
+      final kunjungan = tampilan.values.expand((v) => v);
+      bool perluTinjau(Map<String, dynamic> r) =>
+          r['status'] == 'confirmed' &&
+          !DateTime.parse(r['end_at']).isAfter(now);
+      final untukDitinjau = kunjungan.where(perluTinjau).length;
       final tema = Theme.of(context);
       return [
-        Card(
-          color: tema.colorScheme.primaryContainer,
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 10,
-            ),
-            leading: const IkonDentEasy(Icons.calendar_today_outlined),
-            title: Text('Jadwal hari ini', style: tema.textTheme.titleMedium),
-            subtitle: Text(
-              '${tanggalKlinik(waktuWib(now))} · ${hariIni.length} reservasi',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              tanggal = waktuWib(now);
-              status = '';
-              cari = '';
-              dokter = null;
-              navigasi(1);
-            },
-          ),
+        KalenderAgenda(
+          awal: awalAgenda,
+          pilihan: hariAgenda,
+          jumlah: {for (final e in periode.entries) e.key: e.value.length},
+          pindahPeriode: periodeAgenda,
+          pilihHari: (hari) => setState(() {
+            hariAgenda = hari;
+            hanyaTinjau = false;
+          }),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
+        Text(
+          hariAgenda == null
+              ? 'Status dalam tujuh hari'
+              : MaterialLocalizations.of(context).formatFullDate(hariAgenda!),
+          style: tema.textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final s in statusAdmin.keys)
+            for (final s in labelStatusReservasi.keys)
               LencanaReservasi(
                 s,
-                jumlah: hariIni.where((r) => r['status'] == s).length,
+                jumlah: kunjungan.where((r) => r['status'] == s).length,
               ),
           ],
         ),
-        const SizedBox(height: 24),
-        Text('Kunjungan terdekat', style: tema.textTheme.titleLarge),
-        const SizedBox(height: 10),
-        if (berikut.isEmpty)
+        if (untukDitinjau > 0 || hanyaTinjau)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilterChip(
+              selected: hanyaTinjau,
+              label: Text('Perlu ditinjau ($untukDitinjau)'),
+              onSelected: (v) => setState(() => hanyaTinjau = v),
+            ),
+          ),
+        const SizedBox(height: 16),
+        if (kunjungan.isEmpty || (hanyaTinjau && untukDitinjau == 0))
           const PesanPanel(
-            'Belum ada kunjungan mendatang.',
+            'Tidak ada kunjungan untuk pilihan ini.',
             ikon: Icons.event_outlined,
           ),
-        ...berikut.map(kartu),
+        for (final hari in tampilan.entries)
+          if (!hanyaTinjau || hari.value.any(perluTinjau)) ...[
+            if (hariAgenda == null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  MaterialLocalizations.of(context).formatFullDate(hari.key),
+                  style: tema.textTheme.titleMedium,
+                ),
+              ),
+            for (final r in hari.value)
+              if (!hanyaTinjau || perluTinjau(r)) kartu(r),
+          ],
       ];
     }
     if (tab == 1) {
+      final mode = Wrap(
+        spacing: 8,
+        children: [
+          ChoiceChip(
+            label: const Text('Daftar reservasi'),
+            selected: !cariPasien,
+            onSelected: (_) => setState(() => cariPasien = false),
+          ),
+          ChoiceChip(
+            label: const Text('Cari pasien'),
+            selected: cariPasien,
+            onSelected: (_) => setState(() => cariPasien = true),
+          ),
+        ],
+      );
+      if (cariPasien) {
+        final pasien = <String, Map<String, dynamic>>{};
+        for (final r in rows) {
+          pasien[r['user_id'] as String] = r;
+        }
+        final kata = kataPasien.trim().toLowerCase();
+        final cocok =
+            pasien.values.where((r) {
+              final profil = r['profiles'];
+              return '${profil?['full_name'] ?? ''} ${profil?['phone'] ?? ''}'
+                  .toLowerCase()
+                  .contains(kata);
+            }).toList()..sort(
+              (a, b) => (a['profiles']?['full_name'] ?? '')
+                  .toString()
+                  .compareTo(b['profiles']?['full_name'] ?? ''),
+            );
+        return [
+          mode,
+          const SizedBox(height: 12),
+          TextFormField(
+            key: const ValueKey('cari-pasien'),
+            initialValue: kataPasien,
+            decoration: const InputDecoration(
+              labelText: 'Nama atau nomor telepon pasien',
+              prefixIcon: Icon(Icons.search),
+            ),
+            onChanged: (v) => setState(() => kataPasien = v),
+          ),
+          const SizedBox(height: 12),
+          if (cocok.isEmpty) const Text('Tidak ada pasien yang cocok.'),
+          for (final r in cocok)
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                title: Text(r['profiles']?['full_name'] ?? 'Pasien'),
+                subtitle: Text(r['profiles']?['phone'] ?? ''),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  await bukaRiwayatPasien(context, widget.db, r);
+                  if (mounted) refresh();
+                },
+              ),
+            ),
+        ];
+      }
       final dokterList = {
         for (final r in rows) r['doctor_id'] as int: r['doctor_name'] as String,
       };
@@ -243,7 +369,10 @@ class _AdminPageState extends State<AdminPage> {
             ));
       });
       return [
+        mode,
+        const SizedBox(height: 12),
         TextFormField(
+          key: const ValueKey('cari-reservasi'),
           initialValue: cari,
           decoration: const InputDecoration(
             labelText: 'Cari kode booking atau nama pasien',
@@ -268,7 +397,7 @@ class _AdminPageState extends State<AdminPage> {
           decoration: const InputDecoration(labelText: 'Status'),
           items: [
             const DropdownMenuItem(value: '', child: Text('Semua status')),
-            for (final item in statusAdmin.entries)
+            for (final item in labelStatusReservasi.entries)
               DropdownMenuItem(value: item.key, child: Text(item.value)),
           ],
           onChanged: (v) => setState(() => status = v ?? ''),
@@ -301,6 +430,21 @@ class _AdminPageState extends State<AdminPage> {
       ];
     }
     return [
+      if (rows.isEmpty) const Text('Belum ada data.'),
+      for (final r in rows)
+        Card(
+          child: ListTile(
+            title: Text(r['name']),
+            subtitle: Text(r['is_active'] ? 'Aktif' : 'Nonaktif'),
+            trailing: const Icon(Icons.edit_outlined),
+            onTap: () => edit(r),
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> kontrolMaster() {
+    return [
       if (tab == 2)
         Wrap(
           spacing: 8,
@@ -309,10 +453,7 @@ class _AdminPageState extends State<AdminPage> {
               ChoiceChip(
                 label: Text(k == 'services' ? 'Layanan' : 'Add-on'),
                 selected: katalog == k,
-                onSelected: (_) {
-                  katalog = k;
-                  refresh();
-                },
+                onSelected: (_) => pilihKatalog(k),
               ),
           ],
         ),
@@ -341,23 +482,13 @@ class _AdminPageState extends State<AdminPage> {
         label: Text('Tambah ${namaJenis(jenis)}'),
       ),
       const SizedBox(height: 12),
-      if (rows.isEmpty) const Text('Belum ada data.'),
-      for (final r in rows)
-        Card(
-          child: ListTile(
-            title: Text(r['name']),
-            subtitle: Text(r['is_active'] ? 'Aktif' : 'Nonaktif'),
-            trailing: const Icon(Icons.edit_outlined),
-            onTap: () => edit(r),
-          ),
-        ),
     ];
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text('Admin · ${judul[tab]}'),
+      title: Text('Admin ${judul[tab]}'),
       actions: [
         IconButton(
           tooltip: 'Muat ulang',
@@ -385,18 +516,21 @@ class _AdminPageState extends State<AdminPage> {
       child: FutureBuilder<List<Map<String, dynamic>>>(
         future: data,
         builder: (c, s) {
-          if (s.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (s.hasError) {
-            return Center(
-              child: TextButton(
-                onPressed: refresh,
-                child: const Text('Data admin gagal dimuat. Coba lagi'),
-              ),
-            );
-          }
-          return DaftarHalaman(children: daftar(s.data!));
+          return DaftarHalaman(
+            key: ValueKey(tab),
+            children: [
+              if (tab >= 2) ...kontrolMaster(),
+              if (s.connectionState != ConnectionState.done)
+                const LinearProgressIndicator()
+              else if (s.hasError)
+                TextButton(
+                  onPressed: refresh,
+                  child: const Text('Data admin gagal dimuat. Coba lagi'),
+                )
+              else
+                ...daftar(s.data!),
+            ],
+          );
         },
       ),
     ),
@@ -422,16 +556,34 @@ class _AdminPageState extends State<AdminPage> {
   );
 }
 
+enum _TindakanReservasi {
+  batalkan('cancel', 'Batalkan kunjungan?'),
+  selesai('complete', 'Tandai kunjungan selesai?'),
+  tidakHadir('no_show', 'Tandai pasien tidak hadir?');
+
+  const _TindakanReservasi(this.kode, this.judul);
+
+  final String kode;
+  final String judul;
+}
+
 class AdminDetail extends StatefulWidget {
-  const AdminDetail({super.key, required this.db, required this.id});
+  const AdminDetail({
+    super.key,
+    required this.db,
+    required this.id,
+    this.tampilkanRiwayat = true,
+  });
   final SupabaseClient db;
   final String id;
+  final bool tampilkanRiwayat;
   @override
   State<AdminDetail> createState() => _AdminDetailState();
 }
 
 class _AdminDetailState extends State<AdminDetail> {
-  late final data = widget.db
+  late Future<Map<String, dynamic>> data = muatDetail();
+  Future<Map<String, dynamic>> muatDetail() async => await widget.db
       .from('reservations')
       .select(
         '*,profiles(full_name,phone),reservation_items(*,reservation_item_addons(*)),payments(method)',
@@ -440,15 +592,14 @@ class _AdminDetailState extends State<AdminDetail> {
       .single();
   bool sibuk = false;
   String? error;
-  Future<void> tindakan(bool batal) async {
+  Future<void> tindakan(_TindakanReservasi pilihan) async {
+    final batal = pilihan == _TindakanReservasi.batalkan;
     String alasan = '';
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, ubah) => AlertDialog(
-          title: Text(
-            batal ? 'Batalkan kunjungan?' : 'Tandai kunjungan selesai?',
-          ),
+          title: Text(pilihan.judul),
           content: batal
               ? TextField(
                   decoration: const InputDecoration(
@@ -473,13 +624,16 @@ class _AdminDetailState extends State<AdminDetail> {
       ),
     );
     if (ok != true || !mounted) return;
-    setState(() => sibuk = true);
+    setState(() {
+      sibuk = true;
+      error = null;
+    });
     try {
       await widget.db.rpc(
         'admin_reservation',
         params: {
           'p_id': widget.id,
-          'p_action': batal ? 'cancel' : 'complete',
+          'p_action': pilihan.kode,
           'p_reason': alasan,
         },
       );
@@ -512,17 +666,64 @@ class _AdminDetailState extends State<AdminDetail> {
         final a = Reservasi.fromJson(r);
         final now = DateTime.now();
         final keterangan = keteranganWaktuAdmin(a, now);
+        final tema = Theme.of(c);
+        final profil = r['profiles'];
+        final telepon = profil?['phone'] as String? ?? '';
         return DaftarHalaman(
           children: [
-            Text(a.kode, style: Theme.of(c).textTheme.titleLarge),
+            Text(a.kode, style: tema.textTheme.titleLarge),
             Align(
               alignment: Alignment.centerLeft,
               child: LencanaReservasi(a.status),
             ),
             if (keterangan != null) Text(keterangan),
             const Divider(),
-            Text(r['profiles']['full_name']),
-            Text(r['profiles']['phone']),
+            LayoutBuilder(
+              builder: (context, batas) => Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      profil?['full_name'] ?? 'Pasien',
+                      style: tema.textTheme.titleMedium,
+                    ),
+                  ),
+                  if (widget.tampilkanRiwayat) ...[
+                    const SizedBox(width: 12),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: batas.maxWidth / 2),
+                      child: TextButton.icon(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 8,
+                          ),
+                        ),
+                        icon: const Icon(Icons.history, size: 18),
+                        label: const Text('Lihat riwayat pasien'),
+                        onPressed: sibuk
+                            ? null
+                            : () async {
+                                await bukaRiwayatPasien(context, widget.db, r);
+                                  if (mounted) {
+                                    setState(() {
+                                      data = muatDetail();
+                                    });
+                                  }
+                              },
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (telepon.isNotEmpty)
+              Text(
+                telepon,
+                style: tema.textTheme.bodyMedium?.copyWith(
+                  color: tema.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            const SizedBox(height: 12),
             Text(a.dokter),
             Text(a.jadwal),
             const Divider(),
@@ -547,14 +748,30 @@ class _AdminDetailState extends State<AdminDetail> {
             if (error != null) Text(error!),
             if (a.mendatang(now))
               OutlinedButton(
-                onPressed: sibuk ? null : () => tindakan(true),
+                onPressed: sibuk
+                    ? null
+                    : () => tindakan(_TindakanReservasi.batalkan),
                 child: const Text('Batalkan reservasi'),
               ),
-            if (a.status == 'confirmed' && !a.slot.selesai.isAfter(now))
+            if (a.status == 'confirmed' && !a.slot.selesai.isAfter(now)) ...[
               FilledButton(
-                onPressed: sibuk ? null : () => tindakan(false),
+                onPressed: sibuk
+                    ? null
+                    : () => tindakan(_TindakanReservasi.selesai),
                 child: const Text('Tandai selesai'),
               ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: sibuk
+                    ? null
+                    : () => tindakan(_TindakanReservasi.tidakHadir),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: warnaTidakHadir,
+                ),
+                icon: const Icon(Icons.person_off_outlined),
+                label: const Text('Tandai tidak hadir'),
+              ),
+            ],
           ],
         );
       },

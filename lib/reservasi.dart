@@ -1,5 +1,35 @@
 import 'checkout.dart';
 
+const labelStatusReservasi = {
+  'confirmed': 'Terkonfirmasi',
+  'completed': 'Selesai',
+  'cancelled': 'Dibatalkan',
+  'no_show': 'Tidak hadir',
+};
+
+// Tanggal kalender klinik. UTC menjaga aritmetika hari bebas dari zona perangkat.
+DateTime hariKunjungan(DateTime waktu) {
+  final wib = waktuWib(waktu);
+  return DateTime.utc(wib.year, wib.month, wib.day);
+}
+
+Map<DateTime, List<T>> kelompokKunjungan<T>(
+  Iterable<T> data,
+  DateTime Function(T) mulai, {
+  bool hariTerbaruDulu = false,
+}) {
+  final hasil = <DateTime, List<T>>{};
+  for (final item in data) {
+    (hasil[hariKunjungan(mulai(item))] ??= []).add(item);
+  }
+  final hari = hasil.keys.toList()
+    ..sort((a, b) => hariTerbaruDulu ? b.compareTo(a) : a.compareTo(b));
+  return {
+    for (final tanggal in hari)
+      tanggal: hasil[tanggal]!..sort((a, b) => mulai(a).compareTo(mulai(b))),
+  };
+}
+
 class Reservasi {
   Reservasi.fromJson(Map<String, dynamic> data)
     : alasan = data['cancel_reason'] as String?,
@@ -30,9 +60,9 @@ class Reservasi {
       status == 'confirmed' && slot.mulai.isAfter(sekarang);
 
   String labelStatus(DateTime sekarang) {
-    if (status == 'completed') return 'Selesai';
-    if (status == 'cancelled') return 'Dibatalkan';
-    if (mendatang(sekarang)) return 'Terkonfirmasi';
+    if (status != 'confirmed' || mendatang(sekarang)) {
+      return labelStatusReservasi[status] ?? status;
+    }
     if (slot.selesai.isAfter(sekarang)) return 'Jadwal sedang berlangsung';
     return 'Jadwal telah berlalu';
   }

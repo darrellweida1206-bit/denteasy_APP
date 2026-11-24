@@ -72,27 +72,31 @@ class SplashPage extends StatelessWidget {
                             child: const Text('Daftar'),
                           ),
                         ),
-                        TextButton(
-                          style: TextButton.styleFrom(
-                            foregroundColor: Colors.white,
-                          ),
-                          onPressed: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => halamanMasuk),
-                          ),
-                          child: const Text.rich(
-                            TextSpan(
-                              text: 'Sudah punya akun? ',
-                              style: TextStyle(fontWeight: FontWeight.normal),
-                              children: [
-                                TextSpan(
-                                  text: 'Masuk',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                              ],
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            const Text(
+                              'Sudah punya akun?',
+                              style: TextStyle(color: Colors.white),
                             ),
-                            textAlign: TextAlign.center,
-                          ),
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                              ),
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => halamanMasuk),
+                              ),
+                              child: const Text(
+                                'Masuk',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'denteasy_ui.dart';
 
@@ -60,7 +61,29 @@ class _LoginPageState extends State<LoginPage> {
     return PopScope(
       canPop: !loading,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Masuk ke DentEasy')),
+        extendBodyBehindAppBar: true,
+        appBar: AppBar(
+          title: const Text('Masuk ke DentEasy'),
+          titleTextStyle: Theme.of(context).appBarTheme.titleTextStyle
+              ?.copyWith(color: Colors.white),
+          foregroundColor: Colors.white,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          systemOverlayStyle: SystemUiOverlayStyle.light,
+          flexibleSpace: const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0x990C2945),
+                  Color(0x660C2945),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+        ),
         body: GestureDetector(
           excludeFromSemantics: true,
           behavior: HitTestBehavior.translucent,

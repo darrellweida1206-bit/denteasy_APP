@@ -143,15 +143,24 @@ class _DetailPageState extends State<DetailPage> {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(20),
-                child: FotoDentEasy(
-                  layanan.gambar,
-                  height: 160,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const ColoredBox(
-                    color: Colors.white,
-                    child: SizedBox(
-                      height: 96,
-                      child: Icon(Icons.medical_services_outlined, size: 36),
+                child: Container(
+                  foregroundDecoration: widget.editKeranjang
+                      ? null
+                      : dekorasiGradasiFoto,
+                  child: FotoDentEasy(
+                    layanan.gambar,
+                    height: 160,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => ColoredBox(
+                      color: Colors.white,
+                      child: SizedBox(
+                        height: 96,
+                        child: Icon(
+                          Icons.medical_services_outlined,
+                          size: 36,
+                          color: widget.editKeranjang ? null : Colors.white,
+                        ),
+                      ),
                     ),
                   ),
                 ),

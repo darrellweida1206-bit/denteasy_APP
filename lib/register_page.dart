@@ -72,6 +72,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
   @override
   Widget build(BuildContext context) {
+    final warna = Theme.of(context).colorScheme;
     return PopScope(
       canPop: !loading,
       child: Scaffold(
@@ -82,11 +83,18 @@ class _RegisterPageState extends State<RegisterPage> {
             child: DaftarHalaman(
               lebarMaksimal: 440,
               children: [
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: IkonDentEasy(Icons.person_add_alt_1_outlined),
+                Center(
+                  child: CircleAvatar(
+                    radius: 29,
+                    backgroundColor: warna.primaryContainer,
+                    foregroundColor: warna.primary,
+                    child: const Icon(
+                      Icons.person_add_alt_1_outlined,
+                      size: 29,
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
                 TextFormField(
                   controller: nama,
                   enabled: !loading,
@@ -140,9 +148,22 @@ class _RegisterPageState extends State<RegisterPage> {
                   child: Text(loading ? 'Mendaftarkan…' : 'Daftar'),
                 ),
                 const SizedBox(height: 8),
-                TextButton(
-                  onPressed: loading ? null : () => bukaLogin(),
-                  child: const Text('Sudah punya akun? Masuk'),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Text('Sudah punya akun?'),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                      ),
+                      onPressed: loading ? null : () => bukaLogin(),
+                      child: const Text(
+                        'Masuk',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

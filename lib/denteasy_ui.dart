@@ -5,6 +5,9 @@ const tintaDentEasy = Color(0xFF102A43);
 const latarDentEasy = Color(0xFFF4F7FB);
 const garisDentEasy = Color(0xFFDCE5F0);
 
+const latarTidakHadir = Color(0xFFFFF3DB);
+const warnaTidakHadir = Color(0xFF79500F);
+
 ThemeData temaDentEasy() {
   final warna = ColorScheme.fromSeed(
     seedColor: biruDentEasy,

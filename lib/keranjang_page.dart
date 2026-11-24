@@ -87,36 +87,41 @@ class _KeranjangPageState extends State<KeranjangPage> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Checkbox(
-                  semanticLabel: 'Pilih ${layanan.nama}',
-                  value: item.bisaDipesan && !dilewati.contains(item.id),
-                  onChanged: !item.bisaDipesan
-                      ? null
-                      : (v) => setState(() {
-                          if (v == true) {
-                            dilewati.remove(item.id);
-                          } else {
-                            dilewati.add(item.id!);
-                          }
-                        }),
-                ),
-                if (item.layananAktif) ...[
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: FotoDentEasy(
-                      layanan.gambar,
-                      width: 56,
-                      height: 56,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const SizedBox(
-                        width: 56,
-                        height: 56,
-                        child: Icon(Icons.medical_services_outlined),
-                      ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Checkbox(
+                      semanticLabel: 'Pilih ${layanan.nama}',
+                      value: item.bisaDipesan && !dilewati.contains(item.id),
+                      onChanged: !item.bisaDipesan
+                          ? null
+                          : (v) => setState(() {
+                              if (v == true) {
+                                dilewati.remove(item.id);
+                              } else {
+                                dilewati.add(item.id!);
+                              }
+                            }),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                ],
+                    if (item.layananAktif) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: FotoDentEasy(
+                          layanan.gambar,
+                          width: 56,
+                          height: 56,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox(
+                            width: 56,
+                            height: 56,
+                            child: Icon(Icons.medical_services_outlined),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                  ],
+                ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
