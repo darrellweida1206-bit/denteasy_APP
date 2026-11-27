@@ -254,9 +254,10 @@ class _JadwalPageState extends State<JadwalPage> {
             if (dokterId != null && tanggal != null) ...[
               Text('Jam kunjungan (WIB)', style: tema.textTheme.titleLarge),
               const SizedBox(height: 10),
-              if (loadingSlot)
-                const LinearProgressIndicator()
-              else if (errorSlot != null)
+              if (loadingSlot) ...[
+                const Text('Memuat jam praktik…'),
+                const LinearProgressIndicator(),
+              ] else if (errorSlot != null)
                 PesanPanel(
                   errorSlot!,
                   ikon: Icons.cloud_off_outlined,
@@ -272,7 +273,11 @@ class _JadwalPageState extends State<JadwalPage> {
                     ikon: Icons.event_busy_outlined,
                   )
                 else ...[
-                  daftarJam(tema, sekarang),
+                  KisiJam(
+                    jadwal: slots,
+                    dipilih: dipilih,
+                    onPilih: (jam) => setState(() => dipilih = jam),
+                  ),
                   if (!slots.any(
                     (j) => j.statusPada(sekarang) == StatusSlotJadwal.tersedia,
                   )) ...[
@@ -310,8 +315,23 @@ class _JadwalPageState extends State<JadwalPage> {
       ),
     );
   }
+}
 
-  Widget daftarJam(ThemeData tema, DateTime sekarang) {
+/// Deretan jam untuk reservasi dan perubahan jadwal.
+class KisiJam extends StatelessWidget {
+  const KisiJam({
+    super.key,
+    required this.jadwal,
+    required this.dipilih,
+    this.onPilih,
+  });
+  final List<SlotJadwal> jadwal;
+  final Slot? dipilih;
+  final ValueChanged<Slot>? onPilih;
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final sekarang = DateTime.now();
     return LayoutBuilder(
       builder: (context, ukuran) {
         const jarak = 10.0;
@@ -322,13 +342,32 @@ class _JadwalPageState extends State<JadwalPage> {
           _ => 1,
         };
         final lebar = (ukuran.maxWidth - (kolom - 1) * jarak) / kolom;
-        return Wrap(
-          alignment: WrapAlignment.center,
-          spacing: jarak,
-          runSpacing: 8,
+        final sekarangAktif = jadwal
+            .where((s) => s.status == StatusSlotJadwal.saatIni)
+            .firstOrNull;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final jadwal in slots)
-              SizedBox(width: lebar, child: chipJam(tema, jadwal, sekarang)),
+            if (sekarangAktif != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  'Jadwal saat ini · ${jamWib(sekarangAktif.slot.mulai)} WIB',
+                  style: tema.textTheme.labelLarge,
+                ),
+              ),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: jarak,
+              runSpacing: 8,
+              children: [
+                for (final pilihan in jadwal)
+                  SizedBox(
+                    width: lebar,
+                    child: chipJam(tema, pilihan, sekarang),
+                  ),
+              ],
+            ),
           ],
         );
       },
@@ -342,12 +381,15 @@ class _JadwalPageState extends State<JadwalPage> {
       StatusSlotJadwal.tersedia => null,
       StatusSlotJadwal.tidakTersedia => 'Tidak tersedia',
       StatusSlotJadwal.lewat => 'Sudah lewat',
+      StatusSlotJadwal.saatIni => 'Jadwal saat ini',
     };
     final tersedia = keterangan == null;
     return ChoiceChip(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       showCheckmark: false,
-      disabledColor: tema.colorScheme.surfaceContainerHighest,
+      disabledColor: jadwal.status == StatusSlotJadwal.saatIni
+          ? tema.colorScheme.primaryContainer
+          : tema.colorScheme.surfaceContainerHighest,
       label: Align(
         heightFactor: 1,
         child: Text(
@@ -358,12 +400,14 @@ class _JadwalPageState extends State<JadwalPage> {
               ? null
               : TextStyle(
                   color: tema.colorScheme.onSurfaceVariant,
-                  decoration: TextDecoration.lineThrough,
+                  decoration: jadwal.status == StatusSlotJadwal.saatIni
+                      ? TextDecoration.none
+                      : TextDecoration.lineThrough,
                 ),
         ),
       ),
-      selected: tersedia && dipilih == slot,
-      onSelected: tersedia ? (_) => setState(() => dipilih = slot) : null,
+      selected: tersedia && dipilih?.mulai == slot.mulai,
+      onSelected: tersedia && onPilih != null ? (_) => onPilih!(slot) : null,
     );
   }
 }

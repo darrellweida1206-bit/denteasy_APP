@@ -340,7 +340,15 @@ void main() {
               'total_price': 0,
               'deposit_amount': 0,
               'remaining_amount': 0,
-              'reservation_items': [],
+              'reservation_items': [
+                {
+                  'service_name': 'Perawatan Gigi Anak dan Pemeriksaan Dasar',
+                  'line_total': 350000,
+                  'reservation_item_addons': [
+                    {'addon_name': 'Fluorida', 'price': 50000},
+                  ],
+                },
+              ],
             });
           case '/rest/v1/rpc/admin_reservation':
             expect(jsonDecode(request.body), {
@@ -387,6 +395,18 @@ void main() {
     final riwayat = find.widgetWithText(TextButton, 'Lihat riwayat pasien');
     final kotakNama = tester.getRect(nama);
     final kotakRiwayat = tester.getRect(riwayat);
+    final layanan = tester.getRect(
+      find.text('Perawatan Gigi Anak dan Pemeriksaan Dasar'),
+    );
+    final harga = tester.getRect(find.text('Rp 350.000'));
+    final addOn = tester.getRect(find.text('Fluorida'));
+    final hargaAddOn = tester.getRect(find.text('Rp 50.000'));
+    expect(layanan.left, kotakNama.left);
+    expect(addOn.left, layanan.left);
+    expect(harga.left, greaterThan(layanan.right));
+    expect(harga.top, closeTo(layanan.top, 1));
+    expect(hargaAddOn.right, harga.right);
+
     expect(kotakRiwayat.left, greaterThan(kotakNama.right));
     expect(kotakRiwayat.center.dy, closeTo(kotakNama.center.dy, 1));
     expect(kotakRiwayat.right, closeTo(340, 1));
@@ -400,6 +420,7 @@ void main() {
 
     selesai = sekarang.subtract(const Duration(minutes: 1));
     await bukaDetail();
+    await tester.scrollUntilVisible(find.text('Tandai tidak hadir'), 120);
     expect(find.text('Tandai selesai'), findsOneWidget);
     expect(find.text('Batalkan reservasi'), findsNothing);
     await ketukTerlihat(tester, find.text('Tandai tidak hadir'));

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:uts_moprog/main.dart';
 import 'package:uts_moprog/admin_agenda.dart';
 import 'package:uts_moprog/admin_foto.dart';
@@ -53,13 +55,18 @@ Map<String, dynamic> sesi(Map<String, String> pasien) {
 
 Future<SupabaseClient> clientUji(
   WidgetTester tester,
-  MockClient httpClient,
-) async {
+  MockClient httpClient, {
+  KoneksiNotifikasiUji? realtime,
+}) async {
   final client = await tester.runAsync(
     () async => SupabaseClient(
       'https://denteasy.example.com',
       'sb_publishable_test',
       httpClient: httpClient,
+      realtimeClientOptions: RealtimeClientOptions(
+        disconnectOnEmptyChannelsAfter: Duration.zero,
+        transport: (_, _) => realtime ?? KoneksiNotifikasiUji(terhubung: false),
+      ),
       authOptions: const AuthClientOptions(
         autoRefreshToken: false,
         authFlowType: AuthFlowType.implicit,
@@ -130,6 +137,16 @@ void main() {
       );
       await tester.pumpWidget(MaterialApp(home: LoginPage(supabase: client)));
       await tester.pumpAndSettle();
+      final logoGoogle = find.byWidgetPredicate(
+        (widget) =>
+            widget is Image && widget.semanticLabel == 'Sign in with Google',
+      );
+      expect(logoGoogle, findsOneWidget);
+      final tombolGoogle = find.ancestor(
+        of: logoGoogle,
+        matching: find.byType(TextButton),
+      );
+      expect(tester.widget<TextButton>(tombolGoogle).onPressed, isNotNull);
       await tester.enterText(
         find.byType(TextFormField).first,
         'uji@example.com',
@@ -230,7 +247,7 @@ void main() {
     );
     await tester.pumpWidget(Myapp(supabase: client));
     await tester.pumpAndSettle();
-    expect(find.text('Admin Ringkasan'), findsOneWidget);
+    expect(find.text('Jadwal kunjungan'), findsOneWidget);
     expect(find.byType(RingkasanStatusAgenda), findsOneWidget);
     await ketukTerlihat(tester, find.text('Reservasi'));
     expect(
@@ -626,7 +643,17 @@ void main() {
       });
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
-      expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, true);
+      expect(
+        tester
+            .widget<Badge>(
+              find.descendant(
+                of: find.byType(BottomNavigationBar),
+                matching: find.byType(Badge),
+              ),
+            )
+            .isLabelVisible,
+        true,
+      );
 
       await tester.pumpWidget(Myapp(key: UniqueKey(), supabase: client));
       await tester.pumpAndSettle();
@@ -676,7 +703,111 @@ void main() {
       await tap(find.widgetWithText(FilledButton, 'Hapus'));
       expect(tersimpan, isEmpty);
       expect(find.text('Keranjang masih kosong.'), findsOneWidget);
-      expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, false);
+      expect(
+        tester
+            .widget<Badge>(
+              find.descendant(
+                of: find.byType(BottomNavigationBar),
+                matching: find.byType(Badge),
+              ),
+            )
+            .isLabelVisible,
+        false,
+      );
     },
   );
+}
+
+class KoneksiNotifikasiUji implements WebSocketChannel {
+  KoneksiNotifikasiUji({bool terhubung = true})
+    : ready = terhubung ? Future.value() : Completer<void>().future;
+  final _server = StreamController<String>();
+  late final _PengirimFrame _sink = _PengirimFrame(this);
+  String? topik;
+  String? joinRef;
+  List<Map<String, dynamic>> filter = [];
+
+  @override
+  Stream<dynamic> get stream => _server.stream;
+
+  @override
+  WebSocketSink get sink => _sink;
+
+  @override
+  final Future<void> ready;
+
+  @override
+  int? get closeCode => 1000;
+
+  @override
+  String? get closeReason => null;
+
+  @override
+  String? get protocol => null;
+
+  void balas(Object frame) {
+    final msg = jsonDecode(frame as String) as List;
+    final [refJoin, ref, topic, event, payload] = msg;
+    final Map<String, dynamic> response = {};
+    if (event == 'phx_join') {
+      topik = topic as String;
+      joinRef = refJoin as String?;
+      final config = payload['config'] as Map;
+      filter = (config['postgres_changes'] as List)
+          .cast<Map<String, dynamic>>();
+      response['postgres_changes'] = [
+        for (final f in filter) {...f, 'id': 1},
+      ];
+    }
+    _server.add(
+      jsonEncode([
+        refJoin,
+        ref,
+        topic,
+        'phx_reply',
+        {'status': 'ok', 'response': response},
+      ]),
+    );
+  }
+
+  void kirimNotifikasi(Map<String, dynamic> row) {
+    _server.add(
+      jsonEncode([
+        joinRef,
+        null,
+        topik,
+        'postgres_changes',
+        {
+          'ids': [1],
+          'data': {
+            'schema': 'public',
+            'table': 'visit_notifications',
+            'commit_timestamp': row['created_at'],
+            'type': 'INSERT',
+            'columns': [
+              for (final key in row.keys) {'name': key, 'type': 'text'},
+            ],
+            'record': row,
+          },
+        },
+      ]),
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _PengirimFrame implements WebSocketSink {
+  _PengirimFrame(this.channel);
+  final KoneksiNotifikasiUji channel;
+  @override
+  void add(Object? data) => channel.balas(data!);
+  @override
+  Future<void> close([int? closeCode, String? closeReason]) async {
+    unawaited(channel._server.close());
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

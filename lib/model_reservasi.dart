@@ -163,7 +163,7 @@ class Slot {
   String get rentang => '${jamWib(mulai)}–${jamWib(selesai)} WIB';
 }
 
-enum StatusSlotJadwal { tersedia, tidakTersedia, lewat }
+enum StatusSlotJadwal { tersedia, tidakTersedia, lewat, saatIni }
 
 class SlotJadwal {
   const SlotJadwal(this.slot, this.status);
@@ -176,11 +176,14 @@ class SlotJadwal {
         'available' => StatusSlotJadwal.tersedia,
         'unavailable' => StatusSlotJadwal.tidakTersedia,
         'past' => StatusSlotJadwal.lewat,
+        'current' => StatusSlotJadwal.saatIni,
         _ => throw const FormatException('Status jam tidak dikenal.'),
       });
 
   StatusSlotJadwal statusPada(DateTime sekarang) =>
-      slot.mulai.isAfter(sekarang) ? status : StatusSlotJadwal.lewat;
+      status == StatusSlotJadwal.saatIni || slot.mulai.isAfter(sekarang)
+      ? status
+      : StatusSlotJadwal.lewat;
 }
 
 class Checkout {
@@ -247,7 +250,8 @@ Map<DateTime, List<T>> kelompokKunjungan<T>(
 
 class Reservasi {
   Reservasi.fromJson(Map<String, dynamic> data)
-    : alasan = data['cancel_reason'] as String?,
+    : versi = data['schedule_version'] as int?,
+      alasan = data['cancel_reason'] as String?,
       id = data['id'] as String,
       kode = data['booking_code'] as String,
       dokter = data['doctor_name'] as String,
@@ -258,6 +262,7 @@ class Reservasi {
       sisaBayar = data['remaining_amount'] as int;
 
   final String? alasan;
+  final int? versi;
   bool dapatBatal(DateTime now) =>
       status == 'confirmed' && !now.isAfter(slot.batasBatal);
   final String id;

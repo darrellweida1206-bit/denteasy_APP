@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+
+import 'perubahan_jadwal.dart';
+import 'usulan_jadwal.dart';
+import 'notifikasi.dart';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'denteasy_ui.dart';
@@ -120,16 +125,27 @@ class AdminDetail extends StatefulWidget {
     super.key,
     required this.db,
     required this.id,
+    this.asalUsulan,
     this.tampilkanRiwayat = true,
   });
   final SupabaseClient db;
   final String id;
   final bool tampilkanRiwayat;
+  final String? asalUsulan;
   @override
   State<AdminDetail> createState() => _AdminDetailState();
 }
 
-class _AdminDetailState extends State<AdminDetail> {
+class _AdminDetailState extends State<AdminDetail>
+    with DetailJadwalAktif<AdminDetail> {
+  @override
+  String get idKunjungan => widget.id;
+  int revisi = 0;
+  @override
+  void perbaruiKunjungan() => setState(() {
+    data = muatDetail();
+    revisi++;
+  });
   late Future<Map<String, dynamic>> data = muatDetail();
   Future<Map<String, dynamic>> muatDetail() async => await widget.db
       .from('reservations')
@@ -140,7 +156,7 @@ class _AdminDetailState extends State<AdminDetail> {
       .single();
   bool sibuk = false;
   String? error;
-  Future<void> tindakan(_TindakanReservasi pilihan) async {
+  Future<void> tindakan(_TindakanReservasi pilihan, [int? versi]) async {
     final batal = pilihan == _TindakanReservasi.batalkan;
     String alasan = '';
     final ok = await showDialog<bool>(
@@ -165,7 +181,13 @@ class _AdminDetailState extends State<AdminDetail> {
               onPressed: batal && alasan.isEmpty
                   ? null
                   : () => Navigator.pop(c, true),
-              child: const Text('Konfirmasi'),
+              style: batal
+                  ? FilledButton.styleFrom(
+                      backgroundColor: Theme.of(c).colorScheme.error,
+                      foregroundColor: Theme.of(c).colorScheme.onError,
+                    )
+                  : null,
+              child: Text(batal ? 'Ya, batalkan' : 'Konfirmasi'),
             ),
           ],
         ),
@@ -178,10 +200,13 @@ class _AdminDetailState extends State<AdminDetail> {
     });
     try {
       await widget.db.rpc(
-        'admin_reservation',
+        batal && versi != null ? 'cancel_visit_version' : 'admin_reservation',
         params: {
           'p_id': widget.id,
-          'p_action': pilihan.kode,
+          if (batal && versi != null)
+            'p_version': versi
+          else
+            'p_action': pilihan.kode,
           'p_reason': alasan,
         },
       );
@@ -217,6 +242,23 @@ class _AdminDetailState extends State<AdminDetail> {
         final tema = Theme.of(c);
         final profil = r['profiles'];
         final telepon = profil?['phone'] as String? ?? '';
+        Widget barisBiaya(String label, String nominal, TextStyle? gaya) => Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(flex: 3, child: Text(label, style: gaya)),
+            const SizedBox(width: 16),
+            Expanded(
+              flex: 2,
+              child: Text(nominal, style: gaya, textAlign: TextAlign.right),
+            ),
+          ],
+        );
+
+        final layanan = List<Map<String, dynamic>>.from(r['reservation_items']);
+        final gayaRincian = tema.textTheme.bodyMedium?.copyWith(
+          color: tema.colorScheme.onSurfaceVariant,
+        );
         return DaftarHalaman(
           children: [
             Text(a.kode, style: tema.textTheme.titleLarge),
@@ -275,30 +317,96 @@ class _AdminDetailState extends State<AdminDetail> {
             Text(a.dokter),
             Text(a.jadwal),
             const Divider(),
-            for (final i in r['reservation_items'])
-              ListTile(
-                title: Text(i['service_name']),
-                subtitle: Text(
-                  [
-                    for (final x in i['reservation_item_addons'])
-                      '${x['addon_name']} · ${formattingHarga(x['price'])}',
-                  ].join('\n'),
+            if (layanan.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text('Layanan', style: tema.textTheme.titleSmall),
+              for (final item in layanan) ...[
+                const SizedBox(height: 12),
+                barisBiaya(
+                  item['service_name'],
+                  formattingHarga(item['line_total']),
+                  tema.textTheme.titleMedium,
                 ),
-                trailing: Text(formattingHarga(i['line_total'])),
-              ),
-            Text('Total ${formattingHarga(a.total)}'),
-            Text(
-              'Deposit simulasi (${r['payments']?['method'] ?? '—'}) · ${formattingHarga(a.deposit)}',
+                for (final addon in item['reservation_item_addons']) ...[
+                  const SizedBox(height: 4),
+                  barisBiaya(
+                    addon['addon_name'],
+                    formattingHarga(addon['price']),
+                    gayaRincian,
+                  ),
+                ],
+              ],
+              const SizedBox(height: 12),
+              const Divider(),
+            ],
+            const SizedBox(height: 8),
+            barisBiaya(
+              'Total',
+              formattingHarga(a.total),
+              tema.textTheme.titleSmall,
             ),
-            Text('Estimasi sisa · ${formattingHarga(a.sisaBayar)}'),
+            const SizedBox(height: 6),
+            barisBiaya(
+              'Deposit simulasi (${r['payments']?['method'] ?? '—'})',
+              formattingHarga(a.deposit),
+              gayaRincian,
+            ),
+            const SizedBox(height: 4),
+            barisBiaya(
+              'Estimasi sisa',
+              formattingHarga(a.sisaBayar),
+              gayaRincian,
+            ),
             if (a.alasan != null) Text('Alasan pembatalan · ${a.alasan}'),
             const SizedBox(height: 16),
             if (error != null) Text(error!),
-            if (a.mendatang(now))
-              OutlinedButton(
+            if (a.versi != null) ...[
+              PanelRiwayatPindah(db: widget.db, reservasi: a),
+              PanelUsulanJadwal(
+                key: ValueKey((a.versi, revisi)),
+                db: widget.db,
+                reservasi: a,
+                admin: true,
+                asalUsulan: widget.asalUsulan,
+              ),
+            ],
+            if (a.mendatang(now) && a.versi != null)
+              OutlinedButton.icon(
                 onPressed: sibuk
                     ? null
-                    : () => tindakan(_TindakanReservasi.batalkan),
+                    : () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => PilihPengganti(
+                              db: widget.db,
+                              kunjungan: a,
+                              items: List<Map<String, dynamic>>.from(
+                                r['reservation_items'],
+                              ),
+                              admin: true,
+                            ),
+                          ),
+                        );
+                        if (mounted) {
+                          setState(() {
+                            data = muatDetail();
+                            revisi++;
+                          });
+                        }
+                      },
+                icon: const Icon(Icons.edit_calendar),
+                label: const Text('Ajukan perubahan jadwal'),
+              ),
+            if (a.mendatang(now) && a.versi != null) const SizedBox(height: 12),
+            if (a.mendatang(now))
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: tema.colorScheme.error,
+                ),
+                onPressed: sibuk
+                    ? null
+                    : () => tindakan(_TindakanReservasi.batalkan, a.versi),
                 child: const Text('Batalkan reservasi'),
               ),
             if (a.status == 'confirmed' && !a.slot.selesai.isAfter(now)) ...[
@@ -362,7 +470,9 @@ class _RiwayatPasienAdminState extends State<_RiwayatPasienAdmin> {
   late Future<List<Map<String, dynamic>>> data = muat();
   Future<List<Map<String, dynamic>>> muat() =>
       muatKunjunganAdmin(widget.db, pasienId: widget.pasienId);
-  void refresh() => setState(() => data = muat());
+  void refresh() => setState(() {
+    data = muat();
+  });
 
   @override
   Widget build(BuildContext context) => Scaffold(

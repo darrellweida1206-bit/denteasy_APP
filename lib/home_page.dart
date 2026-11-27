@@ -15,12 +15,14 @@ class HomePage extends StatefulWidget {
     required this.email,
     required this.onKeranjangBerubah,
     required this.revisiPengingat,
+    this.lonceng,
   });
 
   final SupabaseService api;
   final String? email;
   final Future<void> Function() onKeranjangBerubah;
   final int revisiPengingat;
+  final Widget? lonceng;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -194,6 +196,7 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         actions: [
+          if (widget.lonceng != null) widget.lonceng!,
           IconButton(
             tooltip: 'Muat ulang Beranda',
             onPressed: loading ? null : muatUlangBeranda,

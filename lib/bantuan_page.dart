@@ -4,8 +4,29 @@ import 'denteasy_ui.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 
+Uri? tautanBantuan(String nomor, bool reservasi) {
+  final angka = nomor.trim().replaceFirst(RegExp(r'^\+'), '');
+  if (!RegExp(r'^[1-9][0-9]{7,14}$').hasMatch(angka)) return null;
+  return Uri.https('wa.me', '/$angka', {
+    'text': reservasi
+        ? 'Halo, saya perlu bantuan mengubah atau membatalkan reservasi DentEasy.'
+        : 'Halo, saya ingin bertanya tentang reservasi DentEasy.',
+  });
+}
+
 class BantuanPage extends StatefulWidget {
-  const BantuanPage({super.key});
+  const BantuanPage({
+    super.key,
+    this.terkaitReservasi = false,
+    this.pembuka,
+    this.nomor = const String.fromEnvironment(
+      'DENTEASY_WHATSAPP_NUMBER',
+      defaultValue: '6281247951402',
+    ),
+  });
+  final Future<bool> Function(Uri)? pembuka;
+  final bool terkaitReservasi;
+  final String nomor;
 
   @override
   State<BantuanPage> createState() => _BantuanPageState();
@@ -15,19 +36,18 @@ class _BantuanPageState extends State<BantuanPage> {
   bool membuka = false;
   bool gagal = false;
 
-  Future<void> bukaPeta() async {
+  Future<void> bukaChat() async {
     if (membuka) return;
     setState(() {
       membuka = true;
       gagal = false;
     });
-    final url = Uri.https('www.google.com', '/maps/search/', {
-      'api': '1',
-      'query': 'klinik gigi',
-    });
+    final url = tautanBantuan(widget.nomor, widget.terkaitReservasi)!;
     bool terbuka;
     try {
-      terbuka = await launchUrl(url, mode: LaunchMode.externalApplication);
+      terbuka =
+          await (widget.pembuka?.call(url) ??
+              launchUrl(url, mode: LaunchMode.externalApplication));
     } catch (_) {
       terbuka = false;
     }
@@ -51,26 +71,32 @@ class _BantuanPageState extends State<BantuanPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const IkonDentEasy(Icons.place_outlined),
+                  const IkonDentEasy(Icons.chat_outlined),
                   const SizedBox(height: 12),
-                  Text('Lokasi demo', style: tema.textTheme.titleLarge),
+                  Text('Kontak klinik', style: tema.textTheme.titleLarge),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Klinik Gigi Sehat · satu cabang demo. Peta referensi membuka pencarian umum klinik gigi.',
-                  ),
+                  if (tautanBantuan(widget.nomor, false) != null) ...[
+                    SelectableText(widget.nomor),
+                    const Text(
+                      'Periksa pesan di WhatsApp sebelum mengirimkannya.',
+                    ),
+                  ] else
+                    const Text('Nomor WhatsApp klinik belum dikonfigurasi.'),
                 ],
               ),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
-              onPressed: membuka ? null : bukaPeta,
+              onPressed: membuka || tautanBantuan(widget.nomor, false) == null
+                  ? null
+                  : bukaChat,
               icon: const Icon(Icons.open_in_new),
-              label: Text(membuka ? 'Membuka…' : 'Peta referensi'),
+              label: Text(membuka ? 'Membuka…' : 'Hubungi via WhatsApp'),
             ),
             if (gagal) ...[
               const SizedBox(height: 12),
               const PesanPanel(
-                'Maps atau browser gagal dibuka. Pastikan salah satunya tersedia, lalu coba lagi.',
+                'WhatsApp gagal dibuka. Salin nomor klinik di atas dan buka chat secara manual.',
                 ikon: Icons.info_outline,
               ),
             ],

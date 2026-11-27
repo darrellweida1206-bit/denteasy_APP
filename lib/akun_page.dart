@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -136,6 +137,34 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
+  Future<void> masukGoogle() async {
+    if (loading) return;
+    setState(() {
+      loading = true;
+      pesanError = null;
+    });
+    try {
+      final dibuka = await widget.supabase.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: kIsWeb
+            ? Uri.base.origin
+            : 'com.denteasy.app://login-callback',
+        queryParams: {'prompt': 'select_account'},
+      );
+      if (!dibuka && mounted) {
+        setState(() => pesanError = 'Halaman Google gagal dibuka.');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => pesanError = 'Google belum dapat dihubungi. Coba lagi atau masuk dengan email.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
   Future<void> masuk() async {
     if (loading || !form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
@@ -211,6 +240,28 @@ class _LoginPageState extends State<LoginPage> {
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
+                              Center(
+                                child: TextButton(
+                                  onPressed: loading ? null : masukGoogle,
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.all(4),
+                                    minimumSize: const Size(48, 48),
+                                    shape: const StadiumBorder(),
+                                  ),
+                                  child: Image.asset(
+                                    'assets/google_sign_in.png',
+                                    width: 180,
+                                    height: 40,
+                                    fit: BoxFit.contain,
+                                    semanticLabel: 'Sign in with Google',
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              const Center(
+                                child: Text('atau masuk dengan email'),
+                              ),
+                              const SizedBox(height: 12),
                               if (widget.emailAwal != null) ...[
                                 const PesanPanel(
                                   'Periksa kotak masuk untuk konfirmasi email, lalu masuk.',

@@ -6,6 +6,7 @@ import 'home_page.dart';
 import 'keranjang_page.dart';
 import 'model_reservasi.dart';
 import 'profile_page.dart';
+import 'notifikasi.dart';
 import 'reservasi_pasien_page.dart';
 import 'supabase_service.dart';
 
@@ -19,10 +20,29 @@ class MainNavigation extends StatefulWidget {
   State<MainNavigation> createState() => _MainNavigationState();
 }
 
-class _MainNavigationState extends State<MainNavigation> {
+class _MainNavigationState extends State<MainNavigation>
+    with NotifikasiJadwal<MainNavigation> {
   int tab = 0;
+  @override
+  late final KotakPasien kotak = KotakPasien(
+    api,
+    (r) {
+      if (!mounted) return;
+      setState(() => revisiPengingat++);
+      peristiwaJadwal(r);
+    },
+    (id) {
+      if (mounted) bukaPemberitahuan(context, kotak, id);
+    },
+  );
   int revisiPengingat = 0;
-  late final api = SupabaseService(widget.supabase, widget.user.id);
+  late final api = SupabaseService(
+    widget.supabase,
+    widget.user.id,
+    sesudahReservasi: () {
+      if (mounted) setState(() => revisiPengingat++);
+    },
+  );
   List<ItemKeranjang> keranjang = [];
   bool loadingKeranjang = true;
   bool gagalKeranjang = false;
@@ -32,6 +52,7 @@ class _MainNavigationState extends State<MainNavigation> {
   @override
   void initState() {
     super.initState();
+    kotak.mulaiPantau();
     loadKeranjang();
   }
 
@@ -96,6 +117,7 @@ class _MainNavigationState extends State<MainNavigation> {
         email: widget.user.email,
         onKeranjangBerubah: loadKeranjang,
         revisiPengingat: revisiPengingat,
+        lonceng: lonceng(),
       ),
       1 => KeranjangPage(
         api: api,
@@ -110,10 +132,11 @@ class _MainNavigationState extends State<MainNavigation> {
           if (mounted) setState(() => tab = 0);
         },
       ),
-      2 => RiwayatPage(api: api),
+      2 => RiwayatPage(key: ValueKey(revisiPengingat), api: api),
       _ => ProfilePage(
         supabase: widget.supabase,
         user: widget.user,
+        sebelumLogout: kotak.sebelumLogout,
         onPengingatBerubah: () {
           if (mounted) setState(() => revisiPengingat++);
         },

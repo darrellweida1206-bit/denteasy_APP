@@ -6,9 +6,11 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'admin_page.dart';
+import 'notifikasi.dart';
 import 'akun_page.dart';
 import 'denteasy_ui.dart';
 import 'main_navigation.dart';
+import 'profile_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -71,6 +73,7 @@ class Myapp extends StatefulWidget {
 }
 
 class _MyappState extends State<Myapp> {
+  final jadwal = StreamController<String>.broadcast();
   User? pasien;
   StreamSubscription<AuthState>? authSubscription;
   bool pernahMasuk = false;
@@ -98,6 +101,7 @@ class _MyappState extends State<Myapp> {
 
   @override
   void dispose() {
+    jadwal.close();
     authSubscription?.cancel();
     super.dispose();
   }
@@ -107,6 +111,7 @@ class _MyappState extends State<Myapp> {
     final supabase = widget.supabase;
     final user = pasien;
     return MaterialApp(
+      builder: (_, child) => SinyalJadwal(aliran: jadwal, child: child!),
       // Ganti seluruh Navigator saat identitas berubah, termasuk rute checkout.
       key: ValueKey(user?.id),
       debugShowCheckedModeBanner: false,
@@ -149,7 +154,26 @@ class GerbangPeran extends StatefulWidget {
 }
 
 class _GerbangPeranState extends State<GerbangPeran> {
-  late Future<dynamic> peran = widget.db.rpc('is_clinic_admin');
+  late Future<String> peran = cekAkun();
+  Future<String> cekAkun() async {
+    if (await widget.db.rpc('is_clinic_admin') == true) return 'admin';
+    if (widget.user.appMetadata['provider'] == 'google' ||
+        (widget.user.appMetadata['providers'] as List? ?? []).contains(
+          'google',
+        )) {
+      final profil = await widget.db
+          .from('profiles')
+          .select('full_name,phone')
+          .eq('id', widget.user.id)
+          .single();
+      if ((profil['full_name'] as String).trim().isEmpty ||
+          validasiTelepon(profil['phone']) != null) {
+        return 'profil';
+      }
+    }
+    return 'pasien';
+  }
+
   @override
   Widget build(BuildContext context) => FutureBuilder(
     future: peran,
@@ -162,8 +186,9 @@ class _GerbangPeranState extends State<GerbangPeran> {
               children: [
                 const Text('Akses akun gagal dimuat.'),
                 TextButton(
-                  onPressed: () =>
-                      setState(() => peran = widget.db.rpc('is_clinic_admin')),
+                  onPressed: () => setState(() {
+                    peran = cekAkun();
+                  }),
                   child: const Text('Coba lagi'),
                 ),
                 TextButton(
@@ -178,7 +203,17 @@ class _GerbangPeranState extends State<GerbangPeran> {
       if (!s.hasData) {
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
       }
-      return s.data == true
+      if (s.data == 'profil') {
+        return ProfilePage(
+          supabase: widget.db,
+          user: widget.user,
+          onPengingatBerubah: () {},
+          sesudahProfil: () => setState(() {
+            peran = cekAkun();
+          }),
+        );
+      }
+      return s.data == 'admin'
           ? AdminPage(db: widget.db)
           : MainNavigation(supabase: widget.db, user: widget.user);
     },

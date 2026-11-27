@@ -3,7 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'model_reservasi.dart';
 
 class SupabaseService {
-  const SupabaseService(this.supabase, this.userId);
+  const SupabaseService(this.supabase, this.userId, {this.sesudahReservasi});
+  final void Function()? sesudahReservasi;
 
   final SupabaseClient supabase;
   final String userId;
@@ -151,8 +152,8 @@ class SupabaseService {
     final row = await supabase
         .from('reservations')
         .select(
-          '$kolomReservasi,reservation_items(service_name,unit_price,duration_minutes,line_total,'
-          'reservation_item_addons(addon_name,price)),payments(method)',
+          '*,reservation_items(service_id,service_name,unit_price,duration_minutes,line_total,'
+          'reservation_item_addons(addon_id,addon_name,price)),payments(method)',
         )
         .eq('user_id', userId)
         .eq('id', id)
@@ -160,12 +161,17 @@ class SupabaseService {
     return row == null ? null : RincianReservasi.fromJson(row);
   }
 
-  Future<void> batalkanReservasi(String id) async {
+  Future<void> batalkanReservasi(String id, [int? versi]) async {
     if (supabase.auth.currentUser?.id != userId) {
       throw StateError('Sesi sudah berubah.');
     }
     await supabase
-        .rpc('cancel_reservation', params: {'p_reservation_id': id})
+        .rpc(
+          versi == null ? 'cancel_reservation' : 'cancel_visit_version',
+          params: versi == null
+              ? {'p_reservation_id': id}
+              : {'p_id': id, 'p_version': versi},
+        )
         .timeout(const Duration(seconds: 25));
   }
 

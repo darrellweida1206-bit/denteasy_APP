@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'bantuan_page.dart';
+
 import 'denteasy_ui.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -10,11 +11,15 @@ class ProfilePage extends StatefulWidget {
     required this.supabase,
     required this.user,
     required this.onPengingatBerubah,
+    this.sesudahProfil,
+    this.sebelumLogout,
   });
 
   final SupabaseClient supabase;
   final User user;
   final VoidCallback onPengingatBerubah;
+  final VoidCallback? sesudahProfil;
+  final Future<void> Function()? sebelumLogout;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -99,6 +104,7 @@ class _ProfilePageState extends State<ProfilePage> {
           .select('show_appointment_reminder')
           .single();
       if (ubahPengingat) onPengingatBerubah();
+      if (!ubahPengingat && mounted) widget.sesudahProfil?.call();
       if (!mounted) return;
       setState(() {
         pengingat = hasil['show_appointment_reminder'] as bool;
@@ -126,6 +132,7 @@ class _ProfilePageState extends State<ProfilePage> {
       pesanSukses = null;
     });
     try {
+      await widget.sebelumLogout?.call();
       await widget.supabase.auth.signOut();
     } catch (_) {
       if (mounted) {
@@ -140,7 +147,11 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget build(BuildContext context) {
     final sibuk = menyimpan || keluar;
     return Scaffold(
-      appBar: AppBar(title: const Text('Akun Saya')),
+      appBar: AppBar(
+        title: Text(
+          widget.sesudahProfil == null ? 'Akun Saya' : 'Lengkapi profil pasien',
+        ),
+      ),
       body: SafeArea(
         child: Form(
           key: form,

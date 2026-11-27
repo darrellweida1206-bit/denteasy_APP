@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'admin_agenda.dart';
+import 'notifikasi.dart';
+import 'supabase_service.dart';
 import 'admin_foto.dart';
 import 'admin_master.dart';
 import 'admin_reservasi.dart';
 import 'denteasy_ui.dart';
 import 'model_reservasi.dart';
+import 'tutup_praktik.dart';
 
 class AdminPage extends StatefulWidget {
   const AdminPage({super.key, required this.db});
@@ -15,7 +18,27 @@ class AdminPage extends StatefulWidget {
   State<AdminPage> createState() => _AdminPageState();
 }
 
-class _AdminPageState extends State<AdminPage> {
+class _AdminPageState extends State<AdminPage>
+    with NotifikasiJadwal<AdminPage> {
+  @override
+  late final kotak = KotakPasien(
+    SupabaseService(widget.db, widget.db.auth.currentUser?.id ?? ''),
+    (row) {
+      if (!mounted) return;
+      peristiwaJadwal(row);
+      if (tab < 2) refresh();
+    },
+    (id) {
+      if (mounted) bukaPemberitahuan(context, kotak, id);
+    },
+    admin: true,
+  );
+  @override
+  void initState() {
+    super.initState();
+    if (widget.db.auth.currentUser != null) kotak.mulaiPantau();
+  }
+
   int tab = 0;
   String katalog = 'services', cari = '', status = '';
   int? dokter;
@@ -27,7 +50,7 @@ class _AdminPageState extends State<AdminPage> {
   String kataPasien = '';
   final dataKatalog = <String, Future<List<Map<String, dynamic>>>>{};
   late Future<List<Map<String, dynamic>>> data = muat();
-  static const judul = ['Ringkasan', 'Reservasi', 'Katalog', 'Praktik'];
+  static const judul = ['Jadwal', 'Reservasi', 'Katalog', 'Praktik'];
   String get jenis => tab == 3 ? 'doctors' : katalog;
   Future<List<Map<String, dynamic>>> muat() async {
     final halaman = tab;
@@ -364,8 +387,9 @@ class _AdminPageState extends State<AdminPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text('Admin ${judul[tab]}'),
+      title: Text(tab == 0 ? 'Jadwal kunjungan' : 'Admin ${judul[tab]}'),
       actions: [
+        lonceng(),
         IconButton(
           tooltip: 'Muat ulang',
           icon: const Icon(Icons.refresh),
@@ -395,6 +419,21 @@ class _AdminPageState extends State<AdminPage> {
           return DaftarHalaman(
             key: ValueKey(tab),
             children: [
+              if (tab == 3 && s.hasData)
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final ok = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            TutupPraktik(db: widget.db, dokter: s.data!),
+                      ),
+                    );
+                    if (mounted && ok == true) refresh();
+                  },
+                  icon: const Icon(Icons.event_busy),
+                  label: const Text('Tutup interval dokter'),
+                ),
               if (tab >= 2) ...kontrolMaster(),
               if (s.connectionState != ConnectionState.done)
                 const LinearProgressIndicator()

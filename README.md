@@ -1,6 +1,8 @@
 # DentEasy · UAS Mobile Programming
 
-Aplikasi Flutter untuk demo reservasi klinik gigi. Pasien bisa memesan langsung atau melalui keranjang, memilih satu dokter dan slot WIB, lalu mengonfirmasi deposit simulasi. Supabase menyimpan reservasi, rincian harga dan catatan pembayaran. Pasien dapat membuka riwayat, membatalkan kunjungan mendatang, mengatur pengingat Beranda, dan membuka pencarian lokasi demo melalui Bantuan.
+Panduan perubahan jadwal, WhatsApp, login Google, notifikasi dan demo tersedia di [Revisi kunjungan](docs/revisi_kunjungan.md).
+
+Aplikasi Flutter untuk demo reservasi klinik gigi. Pasien bisa memesan langsung atau melalui keranjang, memilih satu dokter dan slot WIB, lalu mengonfirmasi deposit simulasi. Supabase menyimpan reservasi, rincian harga dan catatan pembayaran. Pasien dapat membuka riwayat, membatalkan kunjungan mendatang, mengatur pengingat Beranda, dan menghubungi klinik lewat WhatsApp melalui Bantuan.
 
 ## Memperbarui proyek yang sudah dipakai
 
@@ -30,7 +32,7 @@ Jalankan [upgrade_customer_images.sql](supabase/upgrade_customer_images.sql) di 
    on conflict (user_id) do nothing;
    ```
 
-4. Keluar dan masuk kembali dengan email petugas melalui tombol **Masuk** yang sama. Akun ini membuka **Admin · Ringkasan**. Siapkan akun pasien terpisah untuk demo. Untuk mencabut akses petugas, pemilik proyek menghapus baris UID tersebut dari `clinic_admins`. Setiap tindakan admin diperiksa di database.
+4. Keluar dan masuk kembali dengan email petugas melalui tombol **Masuk** yang sama. Akun ini membuka **Jadwal kunjungan**. Siapkan akun pasien terpisah untuk demo. Untuk mencabut akses petugas, pemilik proyek menghapus baris UID tersebut dari `clinic_admins`. Setiap tindakan admin diperiksa di database.
 
 ## 1. Siapkan proyek Supabase baru
 
@@ -59,7 +61,7 @@ Jalankan [upgrade_customer_images.sql](supabase/upgrade_customer_images.sql) di 
    flutter run -d ID_PERANGKAT --dart-define-from-file=config/supabase.local.json
    ```
 
-Dengan konfigurasi terisi, Flutter menyiapkan SDK. Sesi tersimpan membuka Beranda pasien atau Ringkasan admin sesuai peran akun. Pengguna baru dapat memilih **Daftar** untuk mendaftar atau **Masuk** untuk memakai akun yang sudah ada. Tanpa konfigurasi yang valid, aplikasi menampilkan petunjuk pengisian.
+Dengan konfigurasi terisi, Flutter menyiapkan SDK. Sesi tersimpan membuka Beranda pasien atau Jadwal kunjungan admin sesuai peran akun. Pengguna baru dapat memilih **Daftar** untuk mendaftar atau **Masuk** untuk memakai akun yang sudah ada. Tanpa konfigurasi yang valid, aplikasi menampilkan petunjuk pengisian.
 
 ## 3. Verifikasi koneksi nyata
 
@@ -77,7 +79,7 @@ Untuk mengulang pemeriksaan lokal, jalankan `flutter analyze`, `flutter test` da
 
 1. Masuk sebagai pasien A, tambahkan **Tambal Gigi** ke keranjang. Kembali ke katalog, cari **Scaling**, pilih **Anestesi lokal** dan gunakan **Reservasi langsung**. Pilih satu dokter, tanggal dan jam. Periksa total **Rp450.000**, deposit simulasi **Rp135.000** dan sisa **Rp315.000**. Catat kode booking.
 2. Buka **Keranjang** untuk melihat Tambal Gigi yang masih tersimpan. Tambahkan Scaling dengan anestesi ke keranjang dan pesan kedua layanan pada slot lain. Estimasinya **105 menit**. Cocokkan kedua kode booking di tab **Reservasi** dan di Supabase.
-3. Pilih sebagian item keranjang untuk memperlihatkan bahwa item lain tetap tersimpan. Buka ulang aplikasi, periksa riwayat, ubah toggle pengingat di **Akun**, lalu batalkan salah satu reservasi yang masih berjarak minimal dua jam. Masuk sebagai pasien B untuk mengecek pemisahan data. Demonstrasikan intent melalui **Akun → Bantuan → Peta referensi**.
+3. Pilih sebagian item keranjang untuk memperlihatkan bahwa item lain tetap tersimpan. Buka ulang aplikasi, periksa riwayat, ubah toggle pengingat di **Akun**, lalu batalkan salah satu reservasi yang masih berjarak minimal dua jam. Masuk sebagai pasien B untuk mengecek pemisahan data. Demonstrasikan intent melalui **Akun → Bantuan → Hubungi via WhatsApp**.
 
 4. Masuk sebagai petugas. Di **Katalog**, atur layanan, biaya, durasi dan pasangan add-on. Di **Praktik**, atur layanan setiap dokter serta interval praktik. Di **Reservasi**, cari kode pasien lalu buka detailnya. Admin dapat membatalkan sebelum kunjungan dengan alasan, atau menandai selesai sesudah jam kunjungan berakhir.
 

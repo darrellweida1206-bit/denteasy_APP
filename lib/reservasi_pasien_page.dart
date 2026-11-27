@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'bantuan_page.dart';
+import 'perubahan_jadwal.dart';
+import 'usulan_jadwal.dart';
+import 'notifikasi.dart';
 import 'denteasy_ui.dart';
 import 'model_reservasi.dart';
 import 'supabase_service.dart';
@@ -208,7 +211,13 @@ class _RiwayatPageState extends State<RiwayatPage> {
 }
 
 class DetailReservasiPage extends StatefulWidget {
-  const DetailReservasiPage({super.key, required this.api, required this.id});
+  const DetailReservasiPage({
+    super.key,
+    required this.api,
+    required this.id,
+    this.asalUsulan,
+  });
+  final String? asalUsulan;
 
   final SupabaseService api;
   final String id;
@@ -217,7 +226,14 @@ class DetailReservasiPage extends StatefulWidget {
   State<DetailReservasiPage> createState() => _DetailReservasiPageState();
 }
 
-class _DetailReservasiPageState extends State<DetailReservasiPage> {
+class _DetailReservasiPageState extends State<DetailReservasiPage>
+    with DetailJadwalAktif<DetailReservasiPage> {
+  @override
+  String get idKunjungan => widget.id;
+  @override
+  void perbaruiKunjungan() => setState(() {
+    rincian = loadDetail();
+  });
   late Future<RincianReservasi?> rincian;
   bool sedangBatal = false;
   String? pesan;
@@ -271,6 +287,10 @@ class _DetailReservasiPageState extends State<DetailReservasiPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
             child: const Text('Ya, batalkan'),
           ),
         ],
@@ -283,7 +303,7 @@ class _DetailReservasiPageState extends State<DetailReservasiPage> {
     });
     String hasil;
     try {
-      await widget.api.batalkanReservasi(widget.id);
+      await widget.api.batalkanReservasi(widget.id, data.versi);
       hasil = 'Reservasi dibatalkan dan slot dilepas.';
     } on PostgrestException catch (error) {
       hasil = error.code == 'P0001'
@@ -336,6 +356,20 @@ class _DetailReservasiPageState extends State<DetailReservasiPage> {
             ],
           ),
         ),
+        if (data.versi != null)
+          PanelRiwayatPindah(db: widget.api.supabase, reservasi: data),
+        if (data.versi != null)
+          PanelUsulanJadwal(
+            asalUsulan: widget.asalUsulan,
+            db: widget.api.supabase,
+            reservasi: data,
+            sesudahJawab: () {
+              widget.api.sesudahReservasi?.call();
+              setState(() {
+                rincian = loadDetail();
+              });
+            },
+          ),
         const SizedBox(height: 24),
         Text('Layanan dan add-on', style: tema.textTheme.titleLarge),
         const SizedBox(height: 10),
@@ -381,6 +415,33 @@ class _DetailReservasiPageState extends State<DetailReservasiPage> {
             ],
           ),
         ),
+        if (data.versi != null && data.dapatBatal(sekarang)) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: sedangBatal
+                ? null
+                : () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PilihPengganti(
+                          db: widget.api.supabase,
+                          kunjungan: data,
+                          items: detail.items,
+                          sesudahReservasi: widget.api.sesudahReservasi,
+                        ),
+                      ),
+                    );
+                    if (mounted) {
+                      setState(() {
+                        rincian = loadDetail();
+                      });
+                    }
+                  },
+            icon: const Icon(Icons.edit_calendar),
+            label: const Text('Ubah jadwal'),
+          ),
+        ],
         if (data.alasan != null)
           Text('Alasan pembatalan klinik · ${data.alasan}'),
         if (data.mendatang(sekarang)) Text(data.slot.aturanBatal),
@@ -388,9 +449,11 @@ class _DetailReservasiPageState extends State<DetailReservasiPage> {
           TextButton(
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const BantuanPage()),
+              MaterialPageRoute(
+                builder: (_) => const BantuanPage(terkaitReservasi: true),
+              ),
             ),
-            child: const Text('Bantuan klinik'),
+            child: const Text('Hubungi klinik via WhatsApp'),
           ),
         if (sedangBatal) ...[
           const SizedBox(height: 16),

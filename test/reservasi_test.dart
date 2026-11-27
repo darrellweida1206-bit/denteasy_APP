@@ -182,8 +182,8 @@ void main() {
       await tap(find.byType(Switch));
       await tester.pumpAndSettle(const Duration(seconds: 5));
       await tap(find.text('Bantuan'));
-      expect(find.text('Lokasi demo'), findsOneWidget);
-      expect(find.text('Peta referensi'), findsOneWidget);
+      expect(find.text('Kontak klinik'), findsOneWidget);
+      expect(find.text('Hubungi via WhatsApp'), findsOneWidget);
       await tap(find.byType(BackButton));
       await tap(find.text('Beranda'));
       expect(profil['show_appointment_reminder'], true);
