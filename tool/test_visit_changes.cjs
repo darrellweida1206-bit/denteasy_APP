@@ -283,6 +283,45 @@ module.exports=async function verify(Client,config,dir){
     assert.match((await log(a,closureDemo.id)).find(n=>n.kind==='cancel').message,/Dokter berhalangan/);
     assert.equal((await log(clinic,closureDemo.id)).filter(n=>n.kind==='cancel').length,1);
     await clinic.query('reset role');
+
+    // Apply the limit after old moves exist to verify the migration backfill.
+    await clinic.query('reset role');
+    const limitMigration=readdirSync(join(dir,'migrations')).find(n=>n.endsWith('_limit_patient_reschedule.sql'));
+    assert.ok(limitMigration);
+    await clinic.query(readFileSync(join(dir,'migrations',limitMigration),'utf8'));
+    const used=id=>scalar(a,'select patient_reschedule_used from public.reservations where id=$1',[id]);
+    assert.equal(await used(demo.id),true);
+    assert.equal(await used(original.id),false);
+
+    const limited=await book(a,acceptedTo.start_at);
+    let otherDaySlots=[];
+    for(let offset=21;offset<=28;offset++){
+      otherDaySlots=await slot(a,offset);
+      if(otherDaySlots.length>=5)break;
+    }
+    assert.ok(otherDaySlots.length>=5);
+    const firstMoveTo=otherDaySlots[0].start_at;
+    const clinicMoveTo=otherDaySlots[4].start_at;
+    const selfMove=(version,request,time)=>scalar(a,'select public.move_visit($1,$2,$3,$4,$5,null)',
+      [limited.id,version,request,doc,time]);
+    await assert.rejects(selfMove(0,randomUUID(),racedTo.start_at),/tidak tersedia/);
+    assert.equal(await used(limited.id),false);
+    const selfRequest=randomUUID();
+    assert.equal(await selfMove(0,selfRequest,firstMoveTo),limited.id);
+    assert.equal(await selfMove(0,selfRequest,firstMoveTo),limited.id);
+    assert.equal(await used(limited.id),true);
+    await assert.rejects(selfMove(1,randomUUID(),clinicMoveTo),/Jatah ubah jadwal mandiri/);
+    await login(clinic,admin);
+    const afterLimit=await scalar(clinic,'select public.propose_visit_move($1,1,$2,$3,$4,null)',
+      [limited.id,randomUUID(),doc,clinicMoveTo]);
+    assert.equal(await respond(a,afterLimit,true),'accepted');
+    assert.equal(await used(limited.id),true);
+    await assert.rejects(selfMove(2,randomUUID(),acceptedTo.start_at),/Jatah ubah jadwal mandiri/);
+    await a.query('select public.cancel_visit_version($1,2)',[limited.id]);
+    assert.equal(await scalar(a,'select status from public.reservations where id=$1',[limited.id]),'cancelled');
+    console.log('PASS: historical moves, one successful self-service move, retries, slot conflicts, clinic consent and cancellation.');
+
+    await clinic.query('reset role');
     await clinic.query('delete from public.clinic_admins where user_id=$1',[admin]);
     await login(clinic,admin);
     assert.deepEqual(await log(clinic,original.id),[]);

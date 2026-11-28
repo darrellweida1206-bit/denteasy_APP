@@ -66,7 +66,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
       }
     }
     if (berikutnya == null) return;
-    timer = Timer(berikutnya.difference(sekarang), () {
+    timer = Timer(jedaPembaruanJadwal(berikutnya, sekarang), () {
       setState(() {});
       jadwalkanStatus();
     });
@@ -235,6 +235,7 @@ class _DetailReservasiPageState extends State<DetailReservasiPage>
     rincian = loadDetail();
   });
   late Future<RincianReservasi?> rincian;
+  int permintaanRincian = 0;
   bool sedangBatal = false;
   String? pesan;
   Timer? timer;
@@ -252,9 +253,12 @@ class _DetailReservasiPageState extends State<DetailReservasiPage>
   }
 
   Future<RincianReservasi?> loadDetail() async {
+    final permintaan = ++permintaanRincian;
     timer?.cancel();
     final hasil = await widget.api.loadRincianReservasi(widget.id);
-    if (mounted && hasil != null) jadwalkanStatus(hasil.reservasi);
+    if (mounted && permintaan == permintaanRincian && hasil != null) {
+      jadwalkanStatus(hasil.reservasi);
+    }
     return hasil;
   }
 
@@ -262,7 +266,7 @@ class _DetailReservasiPageState extends State<DetailReservasiPage>
     final sekarang = DateTime.now();
     final berikutnya = data.perubahanStatusBerikutnya(sekarang);
     if (berikutnya == null) return;
-    timer = Timer(berikutnya.difference(sekarang), () {
+    timer = Timer(jedaPembaruanJadwal(berikutnya, sekarang), () {
       setState(() {});
       jadwalkanStatus(data);
     });
@@ -415,7 +419,9 @@ class _DetailReservasiPageState extends State<DetailReservasiPage>
             ],
           ),
         ),
-        if (data.versi != null && data.dapatBatal(sekarang)) ...[
+        if (data.versi != null &&
+            data.dapatBatal(sekarang) &&
+            data.ubahMandiriTerpakai != true) ...[
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: sedangBatal
@@ -445,7 +451,12 @@ class _DetailReservasiPageState extends State<DetailReservasiPage>
         if (data.alasan != null)
           Text('Alasan pembatalan klinik · ${data.alasan}'),
         if (data.mendatang(sekarang)) Text(data.slot.aturanBatal),
-        if (data.mendatang(sekarang) && !data.dapatBatal(sekarang))
+        if (data.mendatang(sekarang) && data.ubahMandiriTerpakai == true) ...[
+          const SizedBox(height: 12),
+          const Text('Jatah ubah jadwal mandiri sudah digunakan.'),
+        ],
+        if (data.mendatang(sekarang) &&
+            (!data.dapatBatal(sekarang) || data.ubahMandiriTerpakai == true))
           TextButton(
             onPressed: () => Navigator.push(
               context,

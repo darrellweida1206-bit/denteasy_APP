@@ -110,6 +110,11 @@ class _PilihPenggantiState extends State<PilihPengganti> {
     final reservasi = widget.kunjungan;
     final slot = Slot.fromJson(row);
     final waktu = '${tanggalKlinik(waktuWib(slot.mulai))} · ${slot.rentang}';
+    final aturan = widget.admin
+        ? '\n\nJadwal lama tetap berlaku sampai pasien setuju.'
+        : reservasi.ubahMandiriTerpakai == false
+        ? '\n\nKamu bisa mengubah jadwal mandiri satu kali per reservasi.'
+        : '';
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -117,7 +122,7 @@ class _PilihPenggantiState extends State<PilihPengganti> {
           widget.admin ? 'Ajukan perubahan jadwal?' : 'Pindahkan kunjungan?',
         ),
         content: Text(
-          'Sebelumnya\n${reservasi.dokter} · ${reservasi.jadwal}\n\nPilihan Anda\n${row["doctor_name"]} · $waktu${widget.admin ? '\n\nJadwal lama tetap berlaku sampai pasien setuju.' : ''}',
+          'Sebelumnya\n${reservasi.dokter} · ${reservasi.jadwal}\n\nPilihan Anda\n${row["doctor_name"]} · $waktu$aturan',
         ),
         actions: [
           TextButton(

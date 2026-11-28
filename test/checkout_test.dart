@@ -14,6 +14,19 @@ import 'widget_test.dart'
     show clientUji, jsonResponse, pasienA, sesi, ketukTerlihat;
 
 void main() {
+  test('Pembaruan jadwal 30 hari memeriksa ulang hingga tepat waktu', () {
+    final hariIni = DateTime.utc(2026, 11, 1, 2);
+    final tujuan = hariIni.add(const Duration(days: 30));
+    final pertama = jedaPembaruanJadwal(tujuan, hariIni);
+    expect(pertama, const Duration(days: 24));
+    expect(
+      jedaPembaruanJadwal(tujuan, hariIni.add(pertama)),
+      const Duration(days: 6),
+    );
+    expect(jedaPembaruanJadwal(tujuan, tujuan), Duration.zero);
+    expect(jedaPembaruanJadwal(hariIni, tujuan), Duration.zero);
+  });
+
   testWidgets('Jawaban dokter sebelumnya tidak mengganti jadwal terbaru', (
     tester,
   ) async {

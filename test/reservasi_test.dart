@@ -32,6 +32,8 @@ void main() {
       final baru = {
         ...lama,
         'id': 'reservasi-baru',
+        'schedule_version': 2,
+        'patient_reschedule_used': true,
         'booking_code': 'DENT-BARU',
         'start_at': sekarang.add(const Duration(days: 1)).toIso8601String(),
         'end_at': sekarang
@@ -101,9 +103,10 @@ void main() {
                 ]);
               }
               return jsonResponse(request, [lama, baru]);
-            case '/rest/v1/rpc/cancel_reservation':
+            case '/rest/v1/rpc/cancel_visit_version':
               expect(jsonDecode(request.body), {
-                'p_reservation_id': 'reservasi-baru',
+                'p_id': 'reservasi-baru',
+                'p_version': 2,
               });
               pembatalan++;
               baru['status'] = 'cancelled';
@@ -139,6 +142,12 @@ void main() {
       await tap(find.byType(BackButton));
       await tap(find.textContaining('DENT-BARU'));
       expect(find.text('Scaling snapshot'), findsOneWidget);
+      expect(find.text('Ubah jadwal'), findsNothing);
+      expect(
+        find.text('Jatah ubah jadwal mandiri sudah digunakan.'),
+        findsOneWidget,
+      );
+      expect(find.text('Hubungi klinik via WhatsApp'), findsOneWidget);
       expect(find.textContaining('Anestesi lokal'), findsOneWidget);
       expect(find.textContaining('Rp 135.000'), findsOneWidget);
       expect(find.textContaining('Rp 315.000'), findsOneWidget);

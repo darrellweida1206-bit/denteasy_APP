@@ -1,11 +1,11 @@
 {
-    "name": "untitled1",
-    "short_name": "untitled1",
+    "name": "DentEasy",
+    "short_name": "DentEasy",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Reservasi layanan dan jadwal kunjungan klinik gigi DentEasy.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

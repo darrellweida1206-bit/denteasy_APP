@@ -63,7 +63,7 @@ class _HomePageState extends State<HomePage> {
     final permintaan = ++permintaanPengingat;
     final hasil = await widget.api.loadPengingat();
     if (mounted && permintaan == permintaanPengingat && hasil != null) {
-      final jeda = hasil.slot.mulai.difference(DateTime.now());
+      final jeda = jedaPembaruanJadwal(hasil.slot.mulai, DateTime.now());
       timerPengingat = Timer(jeda, perbaruiPengingat);
     }
     return hasil;

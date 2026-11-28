@@ -124,7 +124,7 @@ class _JadwalPageState extends State<JadwalPage> {
     for (final jadwal in slots) {
       final mulai = jadwal.slot.mulai;
       if (jadwal.statusPada(sekarang) == StatusSlotJadwal.lewat) continue;
-      kedaluwarsa = Timer(mulai.difference(sekarang), () {
+      kedaluwarsa = Timer(jedaPembaruanJadwal(mulai, sekarang), () {
         if (!mounted) return;
         setState(() {
           if (dipilih?.mulai.isAfter(DateTime.now()) == false) dipilih = null;

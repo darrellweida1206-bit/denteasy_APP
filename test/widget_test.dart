@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -164,12 +164,14 @@ void main() {
     Map<String, dynamic>? perubahanFoto;
     String? pathUnggah;
     final asli = FileSelectorPlatform.instance;
-    final gambar = (await tester.runAsync(
-      () => rootBundle.load('assets/cabut.png'),
-    ))!;
+    // PNG 1 × 1 agar pengujian upload tidak bergantung pada asset bundle.
+    final gambar = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNg'
+      'KHgAAAHEAVEDPaI0AAAAAElFTkSuQmCC',
+    );
     FileSelectorPlatform.instance = PemilihFileUji(
       XFile.fromData(
-        gambar.buffer.asUint8List(gambar.offsetInBytes, gambar.lengthInBytes),
+        gambar,
         name: 'Foto Klinik.png',
         path: 'Foto Klinik.png',
       ),

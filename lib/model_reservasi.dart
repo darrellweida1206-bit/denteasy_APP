@@ -135,6 +135,15 @@ String formattingHarga(int harga) {
   return 'Rp $hasil';
 }
 
+// Timer browser memiliki batas sekitar 24,8 hari. Setelah jeda ini, layar
+// memeriksa kembali jam kunjungan berdasarkan waktu yang sebenarnya.
+Duration jedaPembaruanJadwal(DateTime tujuan, DateTime sekarang) {
+  final sisa = tujuan.difference(sekarang);
+  const maksimum = Duration(days: 24);
+  if (sisa.isNegative) return Duration.zero;
+  return sisa > maksimum ? maksimum : sisa;
+}
+
 // WIB selalu UTC+7. Konversi hanya untuk tampilan dan tanggal klinik.
 DateTime waktuWib(DateTime waktu) =>
     waktu.toUtc().add(const Duration(hours: 7));
@@ -251,6 +260,7 @@ Map<DateTime, List<T>> kelompokKunjungan<T>(
 class Reservasi {
   Reservasi.fromJson(Map<String, dynamic> data)
     : versi = data['schedule_version'] as int?,
+      ubahMandiriTerpakai = data['patient_reschedule_used'] as bool?,
       alasan = data['cancel_reason'] as String?,
       id = data['id'] as String,
       kode = data['booking_code'] as String,
@@ -263,6 +273,7 @@ class Reservasi {
 
   final String? alasan;
   final int? versi;
+  final bool? ubahMandiriTerpakai;
   bool dapatBatal(DateTime now) =>
       status == 'confirmed' && !now.isAfter(slot.batasBatal);
   final String id;

@@ -4,6 +4,8 @@ Panduan perubahan jadwal, WhatsApp, login Google, notifikasi dan demo tersedia d
 
 Aplikasi Flutter untuk demo reservasi klinik gigi. Pasien bisa memesan langsung atau melalui keranjang, memilih satu dokter dan slot WIB, lalu mengonfirmasi deposit simulasi. Supabase menyimpan reservasi, rincian harga dan catatan pembayaran. Pasien dapat membuka riwayat, membatalkan kunjungan mendatang, mengatur pengingat Beranda, dan menghubungi klinik lewat WhatsApp melalui Bantuan.
 
+**Memakai proyek Supabase tim untuk demo UAS?** Langsung ke bagian **2. Jalankan dari Android Studio di Windows**. Skema dasar sudah tersedia di proyek bersama. Untuk pembaruan fitur, cocokkan daftar migrasi di panduan revisi kunjungan.
+
 ## Memperbarui proyek yang sudah dipakai
 
 Jika schema dan seed sudah pernah dijalankan, buka **SQL Editor → New query** di proyek Supabase yang sama. Jalankan seluruh [upgrade_admin.sql](supabase/upgrade_admin.sql) **sekali**, lalu buka kembali aplikasi. Pembaruan berlaku dalam satu transaksi dan mempertahankan akun, keranjang, pembayaran serta riwayat. Pasien lama dengan telepon kosong dapat melengkapinya di **Akun**. Pasangan dokter dan layanan lama dipertahankan pada awal migrasi. Admin dapat menyesuaikannya di **Praktik**.
@@ -37,7 +39,7 @@ Jalankan [upgrade_customer_images.sql](supabase/upgrade_customer_images.sql) di 
 ## 1. Siapkan proyek Supabase baru
 
 1. Buat proyek baru di Supabase Dashboard. Simpan password database di tempat pribadi. Tunggu sampai proyek siap.
-2. Buka **SQL Editor → New query**. Jalankan [supabase/schema.sql](supabase/schema.sql), [supabase/seed.sql](supabase/seed.sql), [upgrade_admin.sql](supabase/upgrade_admin.sql), [upgrade_schedule_display.sql](supabase/upgrade_schedule_display.sql), [upgrade_customer_images.sql](supabase/upgrade_customer_images.sql), [upgrade_customer_photo_upload.sql](supabase/upgrade_customer_photo_upload.sql), dan [upgrade_reservation_no_show.sql](supabase/upgrade_reservation_no_show.sql) secara berurutan. Jalankan setiap file dalam query terpisah. Seed dapat diulang dan melewati baris yang sudah ada. Bila muncul pesan tabel sudah ada, periksa proyek tujuan dan hasil eksekusi sebelumnya.
+2. Buka **SQL Editor → New query**. Jalankan [supabase/schema.sql](supabase/schema.sql), [supabase/seed.sql](supabase/seed.sql), [upgrade_admin.sql](supabase/upgrade_admin.sql), [upgrade_schedule_display.sql](supabase/upgrade_schedule_display.sql), [upgrade_customer_images.sql](supabase/upgrade_customer_images.sql), [upgrade_customer_photo_upload.sql](supabase/upgrade_customer_photo_upload.sql), dan [upgrade_reservation_no_show.sql](supabase/upgrade_reservation_no_show.sql) secara berurutan. Setelah itu, jalankan **semua file** di [supabase/migrations](supabase/migrations) dari nama terkecil ke terbesar untuk fitur perubahan jadwal dan notifikasi. Jalankan setiap file dalam query terpisah. Seed dapat diulang dan melewati baris yang sudah ada. Bila muncul pesan tabel sudah ada, periksa proyek tujuan dan hasil eksekusi sebelumnya.
 3. Buka **Table Editor**. Pada proyek baru seharusnya terlihat 5 baris di `services`, 3 di `doctors`, 3 di `addons` dan 36 di `doctor_schedules`. Profil akan dibuat otomatis saat pengguna dibuat di Auth.
 4. Di **Authentication → Sign In / Providers**, aktifkan **Email** dan pendaftaran pengguna. Bila **Confirm email** aktif, pasien harus mengonfirmasi email sebelum login. Untuk demo, siapkan dua akun pasien fiktif. Gunakan alamat uji yang bisa menerima email bila konfirmasi diaktifkan.
 5. Pastikan **Data API** aktif dengan skema `public` diekspos. Ambil **Project URL** dan **Publishable key** dari panel **Connect** atau **Settings → API Keys**. Key lama berlabel **anon / public** juga didukung. Gunakan hanya key publik pada konfigurasi Flutter. Simpan secret key, service_role dan password database di luar aplikasi. [Panduan Flutter Supabase](https://supabase.com/docs/guides/getting-started/quickstarts/flutter)
@@ -60,6 +62,8 @@ Jalankan [upgrade_customer_images.sql](supabase/upgrade_customer_images.sql) di 
    flutter devices
    flutter run -d ID_PERANGKAT --dart-define-from-file=config/supabase.local.json
    ```
+
+Untuk menjalankan pasien di Chrome dan admin di HP secara bersamaan, buka terminal kedua dan jalankan `flutter run -d chrome --web-port 7357 --dart-define-from-file=config/supabase.local.json`. Masuk dengan akun pasien dan petugas yang berbeda.
 
 Dengan konfigurasi terisi, Flutter menyiapkan SDK. Sesi tersimpan membuka Beranda pasien atau Jadwal kunjungan admin sesuai peran akun. Pengguna baru dapat memilih **Daftar** untuk mendaftar atau **Masuk** untuk memakai akun yang sudah ada. Tanpa konfigurasi yang valid, aplikasi menampilkan petunjuk pengisian.
 
@@ -87,4 +91,4 @@ Satu kunjungan memakai satu dokter yang menangani seluruh layanan terpilih. Jam 
 
 Flutter membaca katalog melalui Data API dan mengubah JSON menjadi objek `Layanan`. Saat pasien mengonfirmasi, satu fungsi PostgreSQL menyimpan kunjungan, rincian harga dan deposit simulasi. Riwayat memakai data tersebut saat pasien masuk kembali. [Kode akses data](lib/supabase_service.dart) · [Skema dan fungsi SQL](supabase/schema.sql)
 
-[Panduan presentasi, matriks rubrik dan hasil verifikasi](docs/PANDUAN_UAS.md) memuat langkah untuk dua akun, bukti yang ditunjukkan ke dosen, serta perbandingan dengan SQLite dan `http.get` di kelas.
+[Panduan demo dan pengujian perubahan jadwal](docs/revisi_kunjungan.md) memuat langkah untuk memperagakan dua akun, persetujuan pasien, penutupan interval dokter dan notifikasi.

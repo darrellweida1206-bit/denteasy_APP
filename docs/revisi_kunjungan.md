@@ -3,7 +3,15 @@
 ## Urutan pemasangan di proyek uji
 
 1. Untuk instalasi baru, jalankan `schema.sql`, `seed.sql`, `upgrade_admin.sql`, `upgrade_schedule_display.sql`, `upgrade_customer_images.sql`, `upgrade_customer_photo_upload.sql`, lalu `upgrade_reservation_no_show.sql`. Pada proyek lama periksa migrasi yang sudah terpasang. Skrip dasar dan seed dipakai sekali.
-2. Jalankan `supabase/migrations/20261125175517_visit_changes.sql` pada database uji. Seluruh perubahan migrasi disimpan dalam satu transaksi. Verifikasi kolom `public.reservations.schedule_version` dan tabel `public.visit_notifications` sebelum membuka aplikasi baru. Migrasi membutuhkan Supabase Auth, role standar Supabase dan versi fungsi admin yang mendukung Tidak hadir.
+2. Pada proyek uji baru, jalankan semua migrasi di folder supabase/migrations sesuai urutan nama file.
+   - 20261125175517_visit_changes.sql
+   - 20261126125953_visit_proposal_consent.sql
+   - 20261126145515_visit_schedule_inbox.sql
+   - 20261127040647_optional_visit_proposal_reason.sql
+   - 20261128044011_limit_patient_reschedule.sql
+   - 20261128052602_dispatch_visit_push_immediately.sql
+
+   Jika menggunakan DentEasy-Mobile bersama tim, empat migrasi pertama sudah diterapkan. Periksa apakah migrasi batas ubah jadwal sudah terpasang sebelum menjalankan versi terbaru.
 3. Gunakan `flutter pub get` kemudian `flutter run -d chrome --web-port 7357 --dart-define-from-file=config/supabase.local.json`. Untuk Android gunakan ID perangkat pada `flutter devices` setelah `-d`. File JSON lokal berisi URL dan publishable key Supabase. Kontak WhatsApp demo adalah `6281247951402`. Untuk menggantinya tambahkan properti `"DENTEASY_WHATSAPP_NUMBER": "628…"` dengan nomor lengkap berformat internasional. String kosong menonaktifkan tombol. Nomor dapat disalin dari Bantuan. Periksa tujuan dan pesan sebelum mengirim.
 4. Penerapan di proyek bersama membutuhkan persetujuan pemilik. Simpan salinan database dan catat versi migrasi sebelum penerapan.
 
@@ -13,25 +21,26 @@ Gunakan jenis OAuth client **Web application** di Google Cloud. Siapkan layar pe
 
 Di Supabase Auth tambahkan tujuan kembali `http://localhost:7357`, port persis yang dipakai browser kedua jika berbeda, serta `com.denteasy.app://login-callback`. Pada Android callback ditangani intent filter aplikasi. Untuk deployment web tambahkan origin HTTPS yang benar. Bila callback Google salah, periksa redirect URI pada Google. Bila kembali ke alamat web yang salah, periksa Site URL dan daftar redirect Supabase.
 
-Gunakan **Masuk → Masuk dengan Google**. Untuk akun lama gunakan alamat Google terverifikasi yang sesuai lalu bandingkan UID Supabase, isi keranjang, riwayat dan hak admin. Bila email berbeda, pertahankan login lama sampai pemilik dapat mengaitkan identitas terverifikasi melalui alur resmi. Hindari memindahkan keanggotaan admin berdasarkan kesamaan nama atau email. Akses halaman admin ditentukan oleh `clinic_admins`. Akun Google pasien baru melengkapi nama dan telepon. Login kata sandi tetap tersedia selama masa uji peralihan.
+Gunakan **Masuk → Sign in with Google**. Untuk akun lama gunakan alamat Google terverifikasi yang sesuai lalu bandingkan UID Supabase, isi keranjang, riwayat dan hak admin. Bila email berbeda, pertahankan login lama sampai pemilik dapat mengaitkan identitas terverifikasi melalui alur resmi. Hindari memindahkan keanggotaan admin berdasarkan kesamaan nama atau email. Akses halaman admin ditentukan oleh `clinic_admins`. Akun Google pasien baru melengkapi nama dan telepon. Login kata sandi tetap tersedia selama masa uji peralihan.
 
 ## Jadwal dan pemberitahuan
 
-- Dari detail reservasi, pasien dapat pindah atau membatalkan hingga dua jam sebelum mulai, termasuk batas tepat dua jam menurut waktu server. Di bawah batas itu tersedia WhatsApp klinik. Checkout baru menerima slot yang masih akan datang. Admin dapat membatalkan atau mengajukan perubahan sebelum mulai dengan alasan untuk pasien.
-- Pemilih jadwal menampilkan semua jam praktik yang muat untuk durasi layanan. Jam terisi, lewat, dan terkena penutupan tetap terlihat dengan gaya nonaktif. Dokter dan tanggal awal mengikuti reservasi. Pilih **Ganti tanggal** untuk melihat hari lain.
-- Dari **Admin → Praktik → Tutup interval dokter**, periksa daftar pasien, interval WIB, dan alasan. Perubahan daftar sebelum disimpan memerlukan konfirmasi ulang. Kunjungan yang sedang berlangsung terlihat di pratinjau dan tetap aktif. Penutupan berlaku satu kali.
+- Dari detail reservasi, pasien dapat pindah atau membatalkan hingga dua jam sebelum mulai, termasuk batas tepat dua jam menurut waktu server. Di bawah batas itu tersedia WhatsApp klinik. Checkout baru menerima slot yang masih akan datang. Admin dapat membatalkan atau mengajukan perubahan sebelum jadwal mulai. Alasan wajib untuk pembatalan klinik dan opsional untuk usulan perubahan.
+- Setelah migrasi batas ubah jadwal terpasang, satu kode booking hanya bisa dipindah mandiri satu kali. Perpindahan yang berhasil memakai jatah, termasuk yang tercatat sebelum migrasi. Menerima usulan klinik tidak memakai jatah. Setelah jatah habis, hubungi klinik lewat WhatsApp.
+- Pemilih jadwal menampilkan semua jam praktik yang muat untuk durasi layanan. Jam terisi, lewat, dan terkena penutupan tetap terlihat dengan gaya nonaktif. Dokter dan tanggal awal mengikuti reservasi. Ketuk tanggal yang tampil untuk memilih hari lain.
+- Dari **Admin → Praktik → Tutup interval dokter**, pilih tanggal, ketik jam penutupan WIB, isi alasan, lalu periksa reservasi terdampak. Perubahan daftar sebelum disimpan memerlukan konfirmasi ulang. Kunjungan yang sedang berlangsung terlihat di pratinjau dan tetap aktif. Penutupan berlaku satu kali.
 - Setelah pembatalan, reservasi berakhir. Detail menyimpan informasi kunjungan dan alasan pembatalan klinik. Pasien dapat membuat reservasi baru dari katalog.
-- Lonceng di Beranda menampilkan jumlah belum dibaca. Saat aplikasi pasien terbuka, Supabase Realtime memicu kartu di atas layar. Notifikasi yang terlewat disinkronkan kembali jika koneksi terputus atau aplikasi kembali aktif. Pesan yang dikirim ketika aplikasi tertutup tetap berada di kotak masuk. Push Android dan email memakai pengirim yang dikonfigurasi terpisah. Chrome mendukung banner selama aplikasi terbuka.
+- Lonceng di Beranda menampilkan jumlah belum dibaca. Admin juga memiliki kotak masuk. Saat aplikasi terbuka, Supabase Realtime menampilkan pemberitahuan yang relevan kepada pasien atau admin. Notifikasi yang terlewat disinkronkan kembali jika koneksi terputus atau aplikasi kembali aktif. Pesan yang dikirim ketika aplikasi tertutup tetap berada di kotak masuk. Push Android dan email memakai pengirim yang dikonfigurasi terpisah. Chrome mendukung banner selama aplikasi terbuka.
 - **Ingatkan sehari sebelum kunjungan** di kotak masuk merupakan pilihan pasien. Pengingat eksternal membutuhkan worker terjadwal. Preferensi tampilan kartu Beranda tetap di halaman Akun.
 
 ## Persetujuan perubahan jadwal
 
 Pasang `supabase/migrations/20261126125953_visit_proposal_consent.sql` setelah migrasi `visit_changes`. Gunakan versi Flutter yang memuat tombol **Ajukan perubahan jadwal**.
 
-1. Admin membuka detail reservasi, memilih jam praktik yang tersedia, mengisi alasan, lalu menekan **Kirim usulan**. Reservasi lama tetap berlaku. Satu reservasi hanya punya satu usulan yang menunggu. Usulan baru menggantikan yang sebelumnya.
+1. Admin membuka detail reservasi, memilih jam praktik yang tersedia, dapat mengisi alasan, lalu menekan **Kirim usulan**. Reservasi lama tetap berlaku. Satu reservasi hanya punya satu usulan yang menunggu. Usulan baru menggantikan yang sebelumnya.
 2. Pasien membuka **Lihat detail** dari kartu di atas layar atau memilih pesan pada ikon lonceng. Detail menampilkan kedua jadwal dan batas jawaban. Pasien dapat menyetujui atau menolak.
 3. Jam usulan tetap tersedia untuk pemesanan lain. Saat disetujui, server mengecek ulang bentrok. Jika slot masih tersedia, waktu diperbarui tanpa mengganti kode booking atau deposit. Jika slot sudah terisi, jadwal awal tetap berlaku. Usulan kedaluwarsa saat jadwal lama atau jadwal usulan mulai, mana yang lebih awal.
-4. Admin membuka kembali detail atau menekan **Perbarui usulan** untuk melihat hasil jawaban. Jika praktik benar-benar ditutup, gunakan alur **Tutup interval dokter** agar pasien bisa memesan ulang setelah pembatalan.
+4. Admin dapat melihat hasil jawaban di detail kunjungan. Gunakan **Tutup interval dokter** ketika dokter berhalangan agar jam terdampak tertutup bagi semua pasien.
 
 ## Push Android dan email
 
@@ -49,6 +58,8 @@ select cron.schedule('denteasy-visit-delivery','*/5 * * * *',$job$
     body := '{}'::jsonb, timeout_milliseconds := 60000);
 $job$);
 ```
+
+Untuk push Android yang baru, migrasi pengiriman langsung meminta pekerja memproses antrean setelah transaksi selesai. Simpan URL HTTPS lengkap fungsi visit-delivery di Vault sebagai visit_worker_url untuk mengaktifkannya. Cron tetap memproses pengingat dan pengiriman ulang.
 
 Worker menyimpan antrean terpisah per kejadian, kanal dan tujuan. Percobaan kirim menggunakan lease dan retry terbatas. Layar kunci memuat pesan umum. Membuka pesan memerlukan sesi pemilik. Setelah pengguna menolak izin, lonceng dan riwayat tetap tersedia. Pengiriman oleh penyedia eksternal bersifat best effort. Saat penyedia sudah menerima pesan namun respons jaringan hilang, pengiriman ulang mungkin terjadi. Inbox memakai ID kejadian unik.
 
@@ -77,3 +88,12 @@ Migrasi 20261126145515_visit_schedule_inbox.sql mengikuti visit_proposal_consent
 Uji dengan akun pasien pada HP dan admin di Chrome. Buka detail reservasi yang sama. Ajukan perubahan dari admin, lalu setujui dari HP. Periksa waktu lama dan terbaru pada kedua detail. Batalkan reservasi uji lain dari pasien dan periksa lonceng admin tanpa memuat ulang.
 
 Validasi lokal mencakup 29 tes Flutter, 12 skenario Chrome dan pengujian PostgreSQL dengan koneksi bersamaan. Alur kalender admin juga dijalankan pada HP Android 22021211RG dengan data simulasi. Pengiriman antarperangkat melalui akun asli perlu diuji terpisah.
+
+
+## Pemeriksaan untuk pengumpulan UAS
+
+Alur pasien dan admin diuji memakai data fiktif. Tes Flutter mencakup checkout langsung dan keranjang, pemilihan slot, pembatalan, persetujuan pemindahan, agenda, status Tidak hadir, foto katalog, pemisahan akun dan notifikasi di dalam aplikasi. Tes PostgreSQL menjalankan transaksi bersamaan pada database lokal untuk memeriksa perebutan slot, penutupan interval, percobaan ulang dan penerima notifikasi.
+
+Untuk mengulang pemeriksaan utama, jalankan `flutter analyze` dan `flutter test`. Untuk Chrome gunakan `flutter test --platform chrome`. Bila runner Flutter di Windows memberi HTTP 404 untuk `/canvaskit/chromium/`, salin sementara `canvaskit.js` dan `canvaskit.wasm` dari `bin/cache/flutter_web_sdk/canvaskit/chromium/` milik SDK ke `test/canvaskit/chromium/` selama tes. Kedua file itu hanya diperlukan oleh runner yang mengalami masalah tersebut.
+
+APK demo untuk HP Android arm64 dapat dibangun dengan `flutter build apk --debug --target-platform android-arm64 --dart-define-from-file=config/supabase.local.json`. Hasilnya ada di `build/app/outputs/flutter-apk/app-debug.apk`. Untuk demo Chrome, lihat perintah di bagian pemasangan. Notifikasi di dalam aplikasi bisa diperagakan dengan dua akun yang sedang masuk. Push saat Android ditutup memerlukan konfigurasi Firebase perangkat dan pengujian pengiriman tersendiri.
