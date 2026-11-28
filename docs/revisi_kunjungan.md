@@ -11,7 +11,7 @@
    - 20261128044011_limit_patient_reschedule.sql
    - 20261128052602_dispatch_visit_push_immediately.sql
 
-   Jika menggunakan DentEasy-Mobile bersama tim, empat migrasi pertama sudah diterapkan. Periksa apakah migrasi batas ubah jadwal sudah terpasang sebelum menjalankan versi terbaru.
+   Di proyek Supabase DentEasy-Mobile bersama tim, seluruh migrasi di atas sudah diterapkan, termasuk batas satu kali ubah jadwal mandiri dan pengiriman push langsung.
 3. Gunakan `flutter pub get` kemudian `flutter run -d chrome --web-port 7357 --dart-define-from-file=config/supabase.local.json`. Untuk Android gunakan ID perangkat pada `flutter devices` setelah `-d`. File JSON lokal berisi URL dan publishable key Supabase. Kontak WhatsApp demo adalah `6281247951402`. Untuk menggantinya tambahkan properti `"DENTEASY_WHATSAPP_NUMBER": "628…"` dengan nomor lengkap berformat internasional. String kosong menonaktifkan tombol. Nomor dapat disalin dari Bantuan. Periksa tujuan dan pesan sebelum mengirim.
 4. Penerapan di proyek bersama membutuhkan persetujuan pemilik. Simpan salinan database dan catat versi migrasi sebelum penerapan.
 
