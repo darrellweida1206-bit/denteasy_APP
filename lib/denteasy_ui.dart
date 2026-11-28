@@ -8,6 +8,40 @@ const garisDentEasy = Color(0xFFDCE5F0);
 const latarTidakHadir = Color(0xFFFFF3DB);
 const warnaTidakHadir = Color(0xFF79500F);
 
+class SimbolDentEasy extends StatelessWidget {
+  const SimbolDentEasy({
+    super.key,
+    required this.ukuran,
+    this.latarPutih = false,
+  });
+
+  final double ukuran;
+  final bool latarPutih;
+
+  @override
+  Widget build(BuildContext context) {
+    final simbol = Image.asset(
+      'assets/denteasy_symbol.png',
+      width: ukuran,
+      height: ukuran,
+      fit: BoxFit.contain,
+      excludeFromSemantics: true,
+    );
+    if (!latarPutih) return simbol;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+      ),
+      // Kepala gigi terlihat lebih berat di kiri daripada gagang sikat.
+      child: FractionalTranslation(
+        translation: const Offset(0.04, 0),
+        child: simbol,
+      ),
+    );
+  }
+}
+
 ThemeData temaDentEasy() {
   final warna = ColorScheme.fromSeed(
     seedColor: biruDentEasy,

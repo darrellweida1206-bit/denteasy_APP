@@ -190,9 +190,9 @@ class _HomePageState extends State<HomePage> {
       appBar: AppBar(
         title: const Row(
           children: [
-            IkonDentEasy(Icons.medical_services_outlined, ukuran: 34),
+            SimbolDentEasy(ukuran: 34),
             SizedBox(width: 10),
-            Text('DentEasy'),
+            Flexible(child: Text('DentEasy', overflow: TextOverflow.ellipsis)),
           ],
         ),
         actions: [

@@ -51,13 +51,49 @@ Future<String?> inisialisasiSupabase() async {
   }
 }
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final pesanSetup = await inisialisasiSupabase();
+  final persiapan = inisialisasiSupabase();
   runApp(
-    Myapp(
-      pesanSetup: pesanSetup,
-      supabase: pesanSetup == null ? Supabase.instance.client : null,
+    FutureBuilder<String?>(
+      future: persiapan,
+      builder: (_, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const MaterialApp(
+            debugShowCheckedModeBanner: false,
+            title: 'DentEasy',
+            home: _LayarPembuka(),
+          );
+        }
+        final pesanSetup = snapshot.data;
+        return Myapp(
+          pesanSetup: pesanSetup,
+          supabase: pesanSetup == null ? Supabase.instance.client : null,
+        );
+      },
+    ),
+  );
+}
+
+class _LayarPembuka extends StatelessWidget {
+  const _LayarPembuka();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.white,
+    body: SafeArea(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Image.asset(
+            'assets/denteasy_logo.png',
+            width: 224,
+            height: 224,
+            fit: BoxFit.contain,
+            semanticLabel: 'DentEasy',
+          ),
+        ),
+      ),
     ),
   );
 }
@@ -201,7 +237,7 @@ class _GerbangPeranState extends State<GerbangPeran> {
         );
       }
       if (!s.hasData) {
-        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        return const _LayarPembuka();
       }
       if (s.data == 'profil') {
         return ProfilePage(

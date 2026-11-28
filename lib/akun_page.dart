@@ -37,11 +37,7 @@ class SplashPage extends StatelessWidget {
                     child: Column(
                       children: [
                         const Spacer(),
-                        const Icon(
-                          Icons.local_hospital,
-                          size: 56,
-                          color: Colors.white,
-                        ),
+                        const SimbolDentEasy(ukuran: 76, latarPutih: true),
                         const SizedBox(height: 12),
                         const Text(
                           'DentEasy',
@@ -195,7 +191,18 @@ class _LoginPageState extends State<LoginPage> {
       child: Scaffold(
         extendBodyBehindAppBar: true,
         appBar: AppBar(
-          title: const Text('Masuk ke DentEasy'),
+          title: const Row(
+            children: [
+              SimbolDentEasy(ukuran: 34, latarPutih: true),
+              SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  'Masuk ke DentEasy',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
           titleTextStyle: Theme.of(context).appBarTheme.titleTextStyle
               ?.copyWith(color: Colors.white),
           foregroundColor: Colors.white,
