@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'admin_reservasi.dart';
@@ -138,12 +139,18 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
   bool melepas = false;
   Future<void> antreToken = Future.value();
   bool firebaseSiap = false;
+
+  /// Status push admin di perangkat ini. Null berarti belum selesai diperiksa.
+  bool? pushAdmin;
+  bool pushDipilih = false, izinDitolak = false, sisaDilepas = false;
+  Future<void> antreAdmin = Future.value();
+  String get kunciPushAdmin => 'push_admin_${api.userId}';
   void mulaiPantau() {
     WidgetsBinding.instance.addObserver(this);
     unawaited(muat());
     langgananNotifikasi();
     timer = Timer.periodic(const Duration(seconds: 8), sinkronkan);
-    if (!admin && androidPush) unawaited(siapkanPush());
+    if (androidPush) unawaited(siapkanPush());
   }
 
   void langgananNotifikasi() {
@@ -190,6 +197,8 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed && aktif) {
       unawaited(muat());
       timer = Timer.periodic(const Duration(seconds: 8), sinkronkan);
+      // Izin dapat berubah di Pengaturan Android ketika aplikasi di latar.
+      if (admin) unawaited(segarkanPushAdmin());
     }
   }
 
@@ -268,7 +277,10 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
       if (aktif && initial?.data['notice_id'] is String) {
         onTapPush(initial!.data['notice_id']);
       }
-      if (aktif && user.authorizationStatus == AuthorizationStatus.authorized) {
+      if (admin) {
+        await segarkanPushAdmin();
+      } else if (aktif &&
+          user.authorizationStatus == AuthorizationStatus.authorized) {
         // Gunakan token FCM yang sama dengan tujuan pada worker HTTP v1.
         // ignore: deprecated_member_use
         final t = await fcm.getToken();
@@ -286,7 +298,7 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> simpanToken(String t) async {
-    if (!aktif || melepas) return;
+    if (!aktif || melepas || (admin && !pushDipilih)) return;
     final lama = token;
     await api.supabase.rpc(
       'visit_device',
@@ -318,6 +330,105 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
     await daftarkan(t);
     return 'Perangkat terdaftar untuk notifikasi.';
   }
+
+  /// Pemeriksaan dan perubahan push admin berjalan bergantian.
+  Future<T> urutAdmin<T>(Future<T> Function() aksi) {
+    final berikut = antreAdmin.then((_) => aksi());
+    antreAdmin = berikut.then<void>((_) {}, onError: (_) {});
+    return berikut;
+  }
+
+  Future<void> segarkanPushAdmin() async {
+    if (!admin || !firebaseSiap) return;
+    await urutAdmin(() async {
+      if (!aktif || melepas) return;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        pushDipilih = prefs.getBool(kunciPushAdmin) ?? false;
+        final fcm = FirebaseMessaging.instance;
+        if (pushDipilih) {
+          final izin = await fcm.getNotificationSettings();
+          izinDitolak =
+              izin.authorizationStatus != AuthorizationStatus.authorized;
+          // ignore: deprecated_member_use
+          final t = izinDitolak ? null : await fcm.getToken();
+          if (t != null) await daftarkan(t);
+          pushAdmin = t != null;
+        } else {
+          pushAdmin = false;
+          await lepasTokenSisa();
+        }
+      } catch (_) {
+        pushAdmin = false;
+      }
+      if (aktif) notifyListeners();
+    });
+  }
+
+  /// Sesi lama dapat berakhir tanpa melepas token. Ambil alih lalu hapus,
+  /// supaya pesan akun sebelumnya tidak tiba saat admin memakai perangkat ini.
+  Future<void> lepasTokenSisa() async {
+    if (sisaDilepas) return;
+    // ignore: deprecated_member_use
+    final t = await FirebaseMessaging.instance.getToken();
+    if (t == null || !aktif || melepas) return;
+    for (final daftar in [true, false]) {
+      await api.supabase.rpc(
+        'visit_device',
+        params: {'p_token': t, 'p_enable': daftar},
+      );
+    }
+    sisaDilepas = true;
+  }
+
+  Future<String> aturPushAdmin(bool nyala) => urutAdmin(() async {
+    if (!firebaseSiap) {
+      return 'Konfigurasi Firebase perangkat ini belum tersedia.';
+    }
+    if (!aktif || melepas) return 'Sesi admin sudah berakhir.';
+    final prefs = await SharedPreferences.getInstance();
+    final fcm = FirebaseMessaging.instance;
+    if (nyala) {
+      final izin = await fcm.requestPermission();
+      izinDitolak = izin.authorizationStatus != AuthorizationStatus.authorized;
+      if (izinDitolak) {
+        pushAdmin = false;
+        if (aktif) notifyListeners();
+        return 'Izin notifikasi belum diberikan. Aktifkan lewat Pengaturan Android. Kotak masuk tetap tersedia.';
+      }
+      // ignore: deprecated_member_use
+      final t = await fcm.getToken();
+      if (t == null) return 'Token perangkat belum tersedia. Coba lagi.';
+      final sebelumnya = pushDipilih;
+      pushDipilih = true;
+      try {
+        await daftarkan(t);
+      } catch (_) {
+        pushDipilih = sebelumnya;
+        rethrow;
+      }
+      await prefs.setBool(kunciPushAdmin, true);
+      pushAdmin = true;
+    } else {
+      await antreToken;
+      // ignore: deprecated_member_use
+      final t = token ?? await fcm.getToken();
+      if (t != null) {
+        await api.supabase.rpc(
+          'visit_device',
+          params: {'p_token': t, 'p_enable': false},
+        );
+      }
+      await prefs.setBool(kunciPushAdmin, false);
+      pushDipilih = false;
+      pushAdmin = false;
+      token = null;
+    }
+    if (aktif) notifyListeners();
+    return nyala
+        ? 'Notifikasi push admin aktif di perangkat ini.'
+        : 'Notifikasi push admin dinonaktifkan. Kotak masuk tetap tersedia.';
+  });
 
   Future<void> preferensi([bool? nilai]) async {
     final hasil = await api.supabase.rpc(
@@ -434,6 +545,43 @@ Future<void> bukaPemberitahuan(
   }
 }
 
+/// Ketukan push admin selalu berakhir di detail reservasi atau kotak masuk.
+Future<void> bukaPushAdmin(
+  BuildContext context,
+  KotakPasien kotak,
+  String id,
+) async {
+  Map<String, dynamic>? row;
+  var tersedia = false;
+  try {
+    row = await kotak.baca(id);
+    if (row != null) {
+      tersedia =
+          await kotak.api.supabase
+              .from('reservations')
+              .select('id')
+              .eq('id', row['reservation_id'])
+              .maybeSingle() !=
+          null;
+    }
+  } catch (_) {
+    /* Kotak masuk menyediakan muat ulang. */
+  }
+  if (!context.mounted || !kotak.aktif) return;
+  await Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => tersedia
+          ? AdminDetail(
+              db: kotak.api.supabase,
+              id: row!['reservation_id'],
+              asalUsulan: asalUsulan(row),
+            )
+          : NotifikasiPage(kotak: kotak),
+    ),
+  );
+}
+
 String? asalUsulan(Map<String, dynamic> row) {
   if (row['kind'] != 'proposal') return null;
   final bagian = (row['event_key'] as String?)?.split('/');
@@ -449,6 +597,7 @@ class NotifikasiPage extends StatefulWidget {
 
 class _NotifikasiPageState extends State<NotifikasiPage> {
   String? pesan;
+  bool mengubahPush = false;
   @override
   void initState() {
     super.initState();
@@ -471,6 +620,26 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
     }
   }
 
+  Future<void> ubahPushAdmin(bool nyala) async {
+    setState(() => mengubahPush = true);
+    await atur(() => widget.kotak.aturPushAdmin(nyala));
+    if (mounted) setState(() => mengubahPush = false);
+  }
+
+  String keteranganPush(KotakPasien kotak) {
+    if (!kotak.firebaseSiap) {
+      return 'Konfigurasi Firebase perangkat ini belum tersedia.';
+    }
+    if (kotak.pushAdmin == null) return 'Memeriksa pengaturan perangkat…';
+    if (kotak.pushAdmin!) {
+      return 'Reservasi baru dan tindakan pasien dikirim ke perangkat ini.';
+    }
+    if (kotak.pushDipilih && kotak.izinDitolak) {
+      return 'Izin notifikasi Android belum diberikan.';
+    }
+    return 'Belum aktif di perangkat ini.';
+  }
+
   @override
   Widget build(BuildContext context) {
     final kotak = widget.kotak;
@@ -489,6 +658,18 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                   onPressed: () => atur(kotak.mintaPush),
                   icon: const Icon(Icons.notifications_active_outlined),
                   label: const Text('Aktifkan notifikasi Android'),
+                ),
+              if (kotak.admin && androidPush)
+                SwitchListTile(
+                  title: const Text('Notifikasi push Android'),
+                  subtitle: Text(keteranganPush(kotak)),
+                  value: kotak.pushAdmin ?? false,
+                  onChanged:
+                      !kotak.firebaseSiap ||
+                          kotak.pushAdmin == null ||
+                          mengubahPush
+                      ? null
+                      : ubahPushAdmin,
                 ),
               if (!kotak.admin)
                 SwitchListTile(

@@ -10,6 +10,7 @@
    - 20261127040647_optional_visit_proposal_reason.sql
    - 20261128044011_limit_patient_reschedule.sql
    - 20261128052602_dispatch_visit_push_immediately.sql
+   - 20261129090000_admin_visit_push.sql
 
    Di proyek Supabase DentEasy-Mobile bersama tim, seluruh migrasi di atas sudah diterapkan, termasuk batas satu kali ubah jadwal mandiri dan pengiriman push langsung.
 3. Gunakan `flutter pub get` kemudian `flutter run -d chrome --web-port 7357 --dart-define-from-file=config/supabase.local.json`. Untuk Android gunakan ID perangkat pada `flutter devices` setelah `-d`. File JSON lokal berisi URL dan publishable key Supabase. Kontak WhatsApp demo adalah `6281247951402`. Untuk menggantinya tambahkan properti `"DENTEASY_WHATSAPP_NUMBER": "628…"` dengan nomor lengkap berformat internasional. String kosong menonaktifkan tombol. Nomor dapat disalin dari Bantuan. Periksa tujuan dan pesan sebelum mengirim.
@@ -63,6 +64,17 @@ Untuk push Android yang baru, migrasi pengiriman langsung meminta pekerja mempro
 
 Worker menyimpan antrean terpisah per kejadian, kanal dan tujuan. Percobaan kirim menggunakan lease dan retry terbatas. Layar kunci memuat pesan umum. Membuka pesan memerlukan sesi pemilik. Setelah pengguna menolak izin, lonceng dan riwayat tetap tersedia. Pengiriman oleh penyedia eksternal bersifat best effort. Saat penyedia sudah menerima pesan namun respons jaringan hilang, pengiriman ulang mungkin terjadi. Inbox memakai ID kejadian unik.
 
+## Push Android admin
+
+Migrasi `20261129090000_admin_visit_push.sql` mengikuti `dispatch_visit_push_immediately` dan sudah diterapkan di proyek Supabase bersama atas persetujuan pemilik (versi tercatat di server `20261129164850`). Edge Function `visit-delivery` tidak berubah sehingga tidak perlu deploy ulang. Penerimaan push admin di HP masih perlu diuji.
+
+- Admin mengaktifkan **Notifikasi push Android** dari lonceng. Pilihan disimpan per akun di perangkat, sehingga login ulang akun yang sama mendaftarkan perangkat kembali. Logout melepas token.
+- Push dikirim untuk reservasi baru, pembatalan oleh pasien, persetujuan atau penolakan usulan (termasuk persetujuan yang gagal karena jam sudah terisi), dan ubah jadwal mandiri. Tindakan klinik dan pengingat tidak dikirim ke admin. Admin tidak menerima email.
+- Satu token perangkat hanya dimiliki satu akun. Hak admin diperiksa saat antrean dibuat dan saat akan dikirim.
+- Ketukan membuka detail kunjungan, atau kotak masuk admin bila detail tidak dapat diakses. Saat aplikasi di latar depan, pemberitahuan tampil sebagai banner di dalam aplikasi.
+
+Uji di HP setelah migrasi diterapkan: aktifkan dan tolak izin, lalu lakukan kelima tindakan pasien dari perangkat atau browser lain ketika aplikasi admin terbuka, di latar belakang, dan ditutup. Ulangi sesudah logout, login kembali, serta bergantian akun pasien dan admin pada HP yang sama.
+
 ## Demo dan pemeriksaan
 
 1. Jalankan pasien di Chrome dan admin pada profil browser lain atau emulator. Gunakan akun fiktif berbeda. Siapkan reservasi dengan jarak di atas dua jam, lalu pindahkan dari pasien. Cocokkan kode, layanan, harga, deposit, dan jam baru di kedua halaman (gunakan Muat ulang pada agenda admin).
@@ -91,6 +103,10 @@ Validasi lokal mencakup 29 tes Flutter, 12 skenario Chrome dan pengujian Postgre
 
 
 ## Pemeriksaan untuk pengumpulan UAS
+
+**Verifikasi 28 November 2026 pada commit `723eea7`.** Analisis Flutter bersih. Seluruh 31 tes lulus di Flutter dan di Chrome. APK debug Android arm64 lolos verifikasi tanda tangan dan build web rilis berhasil. Uji PostgreSQL dengan data fiktif lulus untuk bentrok jadwal, batas satu kali ubah jadwal mandiri, persetujuan klinik, pembatalan dan isolasi akun.
+
+Di Supabase tim, Data API, Realtime, penyimpanan foto, aturan jatah dan pengirim push aktif. Pemeriksaan dengan peran pasien dan admin memastikan pasien lain tidak bisa membaca reservasi atau pesan pasien yang diuji. Pada lima pengiriman setelah push langsung diaktifkan, waktu dari pencatatan kejadian hingga keberhasilan pengiriman dicatat server berkisar 0,46–1,58 detik. Uji di HP mengonfirmasi penerimaan push dan pembukaan detail reservasi. Pengiriman email nyata berada di luar cakupan verifikasi ini.
 
 Alur pasien dan admin diuji memakai data fiktif. Tes Flutter mencakup checkout langsung dan keranjang, pemilihan slot, pembatalan, persetujuan pemindahan, agenda, status Tidak hadir, foto katalog, pemisahan akun dan notifikasi di dalam aplikasi. Tes PostgreSQL menjalankan transaksi bersamaan pada database lokal untuk memeriksa perebutan slot, penutupan interval, percobaan ulang dan penerima notifikasi.
 

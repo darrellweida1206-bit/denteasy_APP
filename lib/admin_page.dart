@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -29,7 +31,7 @@ class _AdminPageState extends State<AdminPage>
       if (tab < 2) refresh();
     },
     (id) {
-      if (mounted) bukaPemberitahuan(context, kotak, id);
+      if (mounted) bukaPushAdmin(context, kotak, id);
     },
     admin: true,
   );
@@ -37,6 +39,25 @@ class _AdminPageState extends State<AdminPage>
   void initState() {
     super.initState();
     if (widget.db.auth.currentUser != null) kotak.mulaiPantau();
+  }
+
+  bool sedangKeluar = false;
+  Future<void> keluar() async {
+    if (sedangKeluar) return;
+    sedangKeluar = true;
+    try {
+      // Lepas token selagi sesi admin masih berlaku.
+      await kotak.sebelumLogout();
+      await widget.db.auth.signOut();
+    } catch (_) {
+      if (!mounted) return;
+      unawaited(kotak.segarkanPushAdmin());
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Gagal keluar. Coba lagi.')));
+    } finally {
+      sedangKeluar = false;
+    }
   }
 
   int tab = 0;
@@ -398,17 +419,7 @@ class _AdminPageState extends State<AdminPage>
         IconButton(
           tooltip: 'Keluar',
           icon: const Icon(Icons.logout),
-          onPressed: () async {
-            try {
-              await widget.db.auth.signOut();
-            } catch (_) {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Gagal keluar. Coba lagi.')),
-                );
-              }
-            }
-          },
+          onPressed: keluar,
         ),
       ],
     ),

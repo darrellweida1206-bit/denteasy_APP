@@ -321,6 +321,121 @@ module.exports=async function verify(Client,config,dir){
     assert.equal(await scalar(a,'select status from public.reservations where id=$1',[limited.id]),'cancelled');
     console.log('PASS: historical moves, one successful self-service move, retries, slot conflicts, clinic consent and cancellation.');
 
+    // Push admin: antrean yang sama, hanya untuk tindakan pasien dan perangkat admin.
+    await clinic.query('reset role');
+    for(const suffix of ['_dispatch_visit_push_immediately.sql','_admin_visit_push.sql']){
+      const name=readdirSync(join(dir,'migrations')).find(n=>n.endsWith(suffix));
+      assert.ok(name);
+      await clinic.query(readFileSync(join(dir,'migrations',name),'utf8'));
+    }
+    const adminToken='demo-admin-token-1234567890123456',patientToken='demo-patient-token-123456789012';
+    await login(clinic,admin);
+    await clinic.query('select public.visit_device($1,true)',[adminToken]);
+    await a.query('select public.visit_device($1,true)',[patientToken]);
+    await clinic.query('reset role');
+    await clinic.query('delete from denteasy_private.deliveries');
+    // Baca antrean sebagai superuser lewat koneksi b, lalu kembalikan perannya.
+    const queued=async()=>{
+      await clinic.query('reset role');
+      const rows=(await clinic.query(`select n.kind,n.for_admin,n.user_id,d.destination,d.channel
+        from denteasy_private.deliveries d join public.visit_notifications n on n.id=d.notice_id order by d.id`)).rows;
+      await clinic.query('delete from denteasy_private.deliveries');
+      return rows;
+    };
+    const toAdmin=rows=>rows.filter(r=>r.for_admin);
+    const expectAdmin=(rows,kind)=>{
+      assert.equal(toAdmin(rows).length,1,'satu push admin untuk '+kind);
+      const [r]=toAdmin(rows);
+      assert.deepEqual([r.kind,r.user_id,r.destination,r.channel],[kind,admin,adminToken,'push']);
+      assert.ok(rows.filter(x=>!x.for_admin).every(x=>x.destination!==adminToken));
+    };
+    let pushSlots=[];
+    for(let offset=2;offset<=13;offset++){
+      pushSlots=await slot(a,offset);
+      if(pushSlots.length>=9)break;
+    }
+    assert.ok(pushSlots.length>=9);
+    const pushVisit=await book(a,pushSlots[0].start_at);
+    let rows=await queued();
+    expectAdmin(rows,'booking');
+    assert.equal(rows.length,1); // Booking sendiri tidak mengirim apa pun ke pasien.
+    await a.query('select public.move_visit($1,0,$2,$3,$4,null)',[pushVisit.id,randomUUID(),doc,pushSlots[2].start_at]);
+    rows=await queued();
+    expectAdmin(rows,'move');
+    assert.equal(rows.length,1);
+    const offer=async(version,time)=>{
+      await login(clinic,admin);
+      return scalar(clinic,'select public.propose_visit_move($1,$2,$3,$4,$5,null)',[pushVisit.id,version,randomUUID(),doc,time]);
+    };
+    const refused=await offer(1,pushSlots[4].start_at);
+    rows=await queued(); // Usulan klinik hanya untuk pasien.
+    assert.deepEqual(rows.map(r=>[r.kind,r.for_admin,r.destination]),[['proposal',false,patientToken]]);
+    await respond(a,refused,false);
+    rows=await queued();
+    expectAdmin(rows,'decision');
+    assert.equal(rows.length,1);
+    const approved=await offer(1,pushSlots[6].start_at);
+    await queued();
+    await respond(a,approved,true);
+    rows=await queued();
+    expectAdmin(rows,'move');
+    assert.equal(rows.length,1);
+    await a.query('select public.cancel_visit_version($1,2)',[pushVisit.id]);
+    rows=await queued();
+    expectAdmin(rows,'cancel');
+    assert.equal(rows.length,1); // Tidak ada email untuk admin.
+    // Pembatalan oleh klinik tetap push dan email pasien, tanpa push ke admin.
+    const byClinic=await book(a,pushSlots[8].start_at);
+    await queued();
+    await login(clinic,admin);
+    await clinic.query("select public.cancel_visit_version($1,0,'Dokter berhalangan')",[byClinic.id]);
+    rows=await queued();
+    assert.equal(toAdmin(rows).length,0);
+    assert.deepEqual(rows.map(r=>r.channel).sort(),['email','push']);
+    assert.equal(rows.find(r=>r.channel==='push').destination,patientToken);
+
+    // Pergantian akun dan pencabutan hak membatalkan kiriman yang sudah antre.
+    const claim=()=>scalar(clinic,'select public.claim_visit_delivery(true,false)');
+    const queueOne=async()=>{
+      await clinic.query('reset role');
+      await clinic.query('delete from denteasy_private.deliveries');
+      await book(a,pushSlots[0].start_at).then(async v=>{
+        await clinic.query('reset role');
+        // Lepas slot tanpa membuat pemberitahuan tambahan.
+        await clinic.query("update public.reservations set status='completed' where id=$1",[v.id]);
+      });
+    };
+    await queueOne();
+    let sent=await claim();
+    assert.equal(sent.destination,adminToken);
+    await clinic.query("select public.finish_visit_delivery($1,$2,'sent')",[sent.id,sent.claim]);
+    await queueOne();
+    await a.query('select public.visit_device($1,true)',[adminToken]); // Pasien masuk di HP admin.
+    assert.ok((await claim()).skip);
+    await login(clinic,admin);
+    await clinic.query('select public.visit_device($1,true)',[adminToken]);
+    await queueOne();
+    await login(clinic,admin);
+    await clinic.query('select public.visit_device($1,false)',[adminToken]); // Admin menonaktifkan.
+    await clinic.query('reset role');
+    assert.ok((await claim()).skip);
+    await queueOne();
+    assert.equal(await claim(),null);
+    await login(clinic,admin);
+    await clinic.query('select public.visit_device($1,true)',[adminToken]);
+    await queueOne();
+    await clinic.query('delete from public.clinic_admins where user_id=$1',[admin]);
+    assert.ok((await claim()).skip);
+    await queueOne();
+    assert.equal(await claim(),null);
+    await clinic.query('insert into public.clinic_admins values($1)',[admin]);
+    await queueOne();
+    sent=await claim();
+    await clinic.query("select public.finish_visit_delivery($1,$2,'expired')",[sent.id,sent.claim]);
+    assert.equal(Number(await scalar(clinic,'select count(*) from denteasy_private.devices where token=$1',[adminToken])),0);
+    assert.equal(Number(await scalar(clinic,'select count(*) from denteasy_private.devices where token=$1',[patientToken])),1);
+    console.log('PASS: admin push for patient booking, self move, approval, refusal and cancellation; none for clinic actions; no admin email; account switch, opt-out, revoked admin and expired token.');
+
     await clinic.query('reset role');
     await clinic.query('delete from public.clinic_admins where user_id=$1',[admin]);
     await login(clinic,admin);
