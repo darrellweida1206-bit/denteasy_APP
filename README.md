@@ -6,7 +6,7 @@ Aplikasi reservasi klinik gigi. Pasien memilih perawatan, dokter, dan jam kunjun
 
 Aplikasi ini untuk HP Android. Tidak perlu memasang Flutter, menjalankan SQL, atau mengisi pengaturan apa pun, karena aplikasi sudah terhubung ke database tim.
 
-1. Buka halaman [Releases](../../releases) di GitHub ini, lalu unduh file `denteasy.apk` dari rilis terbaru.
+1. Buka halaman [Releases](https://github.com/darrellweida1206-bit/denteasy_APP/releases/tag/v1.0) di GitHub ini, lalu unduh file `denteasy.apk` dari rilis terbaru.
 2. Buka file yang sudah diunduh di HP, lalu ketuk **Pasang**.
 3. Jika Android menolak, buka **Pengaturan** dan izinkan **Pasang dari sumber ini** untuk aplikasi yang Anda pakai mengunduh (misalnya Chrome), lalu ulangi langkah 2.
 4. Jika muncul peringatan Play Protect, pilih **Tetap pasang**. Peringatan ini muncul karena aplikasi tidak dipasang lewat Play Store.
