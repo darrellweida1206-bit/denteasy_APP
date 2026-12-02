@@ -33,7 +33,7 @@ class SimbolDentEasy extends StatelessWidget {
         color: Colors.white,
         shape: BoxShape.circle,
       ),
-      // Kepala gigi terlihat lebih berat di kiri daripada gagang sikat.
+      // Kepala gigi terlihat lebih berat di kiri daripada gagang sikat gigi.
       child: FractionalTranslation(
         translation: const Offset(0.04, 0),
         child: simbol,
