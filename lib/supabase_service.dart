@@ -1,7 +1,16 @@
+// REFERENSI
+// Dokumentasi Supabase Dart, membaca data dengan select.
+// https://supabase.com/docs/reference/dart/select
+// Dokumentasi Supabase Dart, memanggil fungsi database dengan rpc.
+// https://supabase.com/docs/reference/dart/rpc
+// Praktikum Pertemuan 11, file main.dart, pengambilan data dengan async await dan timeout.
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'model_reservasi.dart';
 
+// Semua pembacaan dan penulisan data ke Supabase dikumpulkan di sini, supaya halaman tidak mengakses
+// database langsung.
 class SupabaseService {
   const SupabaseService(this.supabase, this.userId, {this.sesudahReservasi});
   final void Function()? sesudahReservasi;
@@ -9,12 +18,14 @@ class SupabaseService {
   final SupabaseClient supabase;
   final String userId;
 
+  // Daftar kolom yang diambil dari tiap tabel, supaya query tidak mengambil data berlebih.
   static const kolomLayanan =
       'id,name,description,image_path,price,duration_minutes';
   static const kolomAddon = 'id,name,price';
   static const kolomReservasi =
       'id,booking_code,doctor_name,start_at,end_at,status,total_price,deposit_amount,remaining_amount,cancel_reason';
 
+  // Mengambil layanan yang aktif lalu mengubah tiap baris JSON menjadi objek Layanan.
   Future<List<Layanan>> loadLayanan() async {
     final data = await supabase
         .from('services')
@@ -24,6 +35,7 @@ class SupabaseService {
     return data.map(Layanan.fromJson).toList();
   }
 
+  // Mengambil add-on aktif yang tersedia untuk satu layanan.
   Future<List<Addon>> loadAddon(int layananId) async {
     final data = await supabase
         .from('addons')
@@ -34,6 +46,7 @@ class SupabaseService {
     return data.map(Addon.fromJson).toList();
   }
 
+  // Mengambil isi keranjang milik pengguna beserta layanan dan add-on yang dipilih.
   Future<List<ItemKeranjang>> loadKeranjang({int? layananId}) async {
     final query = supabase
         .from('cart_items')
@@ -47,6 +60,8 @@ class SupabaseService {
     return data.map(ItemKeranjang.fromJson).toList();
   }
 
+  // Menyimpan item keranjang lewat fungsi database save_cart_item. Dibatalkan jika akun yang login sudah
+  // berganti.
   Future<void> simpanItem(int layananId, List<int> addonIds) async {
     if (supabase.auth.currentUser?.id != userId) {
       throw StateError('Sesi sudah berubah.');
@@ -57,6 +72,7 @@ class SupabaseService {
     );
   }
 
+  // Menghapus satu item keranjang milik pengguna.
   Future<void> hapusItem(int itemId) async {
     await supabase
         .from('cart_items')
@@ -65,6 +81,7 @@ class SupabaseService {
         .eq('user_id', userId);
   }
 
+  // Mencari dokter yang bisa menangani semua layanan yang dipilih.
   Future<List<Map<String, dynamic>>> loadDokter(
     List<ItemKeranjang> items,
   ) async {
@@ -75,6 +92,8 @@ class SupabaseService {
     return List<Map<String, dynamic>>.from(hasil);
   }
 
+  // Mengambil jam praktik dokter pada satu tanggal. Jika fungsi tampilan jadwal belum ada di database,
+  // dipakai fungsi lama yang hanya mengembalikan jam tersedia.
   Future<List<SlotJadwal>> loadJadwal(
     int dokterId,
     DateTime tanggal,
@@ -113,6 +132,7 @@ class SupabaseService {
     return profil;
   }
 
+  // Mengambil reservasi terdekat untuk pengingat di Beranda, hanya jika pengguna mengaktifkan pengingat.
   Future<Reservasi?> loadPengingat() async {
     final profil = await supabase
         .from('profiles')
@@ -132,6 +152,7 @@ class SupabaseService {
     return row == null ? null : Reservasi.fromJson(row);
   }
 
+  // Mengambil seluruh riwayat reservasi, 100 baris per putaran sampai habis.
   Future<List<Reservasi>> loadRiwayat() async {
     const ukuranHalaman = 100;
     final hasil = <Reservasi>[];
@@ -148,6 +169,7 @@ class SupabaseService {
     }
   }
 
+  // Mengambil satu reservasi lengkap dengan layanan, add-on, dan metode pembayarannya.
   Future<RincianReservasi?> loadRincianReservasi(String id) async {
     final row = await supabase
         .from('reservations')
@@ -161,6 +183,7 @@ class SupabaseService {
     return row == null ? null : RincianReservasi.fromJson(row);
   }
 
+  // Membatalkan reservasi. Dibatasi 25 detik supaya layar tidak menunggu terlalu lama.
   Future<void> batalkanReservasi(String id, [int? versi]) async {
     if (supabase.auth.currentUser?.id != userId) {
       throw StateError('Sesi sudah berubah.');
@@ -175,6 +198,8 @@ class SupabaseService {
         .timeout(const Duration(seconds: 25));
   }
 
+  // Membuat reservasi dari hasil checkout lewat fungsi database create_reservation. Kode requestId
+  // mencegah reservasi ganda jika pengguna mengulang karena koneksi putus.
   Future<Map<String, dynamic>> buatReservasi(
     Checkout pesanan,
     String metode,

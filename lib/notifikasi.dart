@@ -1,3 +1,12 @@
+// REFERENSI
+// Dokumentasi Supabase, Realtime Postgres Changes.
+// https://supabase.com/docs/guides/realtime/postgres-changes
+// Dokumentasi FlutterFire, Cloud Messaging.
+// https://firebase.flutter.dev/docs/messaging/overview
+// Praktikum Pertemuan 10, file main.dart, SharedPreferences untuk menyimpan pilihan pengguna.
+// Dokumentasi Flutter, ChangeNotifier.
+// https://api.flutter.dev/flutter/foundation/ChangeNotifier-class.html
+
 import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -12,6 +21,7 @@ import 'model_reservasi.dart';
 import 'reservasi_pasien_page.dart';
 import 'supabase_service.dart';
 
+// Push notification hanya dipakai di Android.
 bool get androidPush =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -25,6 +35,8 @@ class SinyalJadwal extends InheritedWidget {
   bool updateShouldNotify(SinyalJadwal oldWidget) => aliran != oldWidget.aliran;
 }
 
+// Mixin untuk halaman detail, supaya otomatis dimuat ulang saat ada sinyal perubahan jadwal untuk
+// kunjungannya.
 mixin DetailJadwalAktif<T extends StatefulWidget> on State<T> {
   String get idKunjungan;
   void perbaruiKunjungan();
@@ -49,6 +61,7 @@ mixin DetailJadwalAktif<T extends StatefulWidget> on State<T> {
   }
 }
 
+// Mixin untuk menampilkan banner notifikasi dan ikon lonceng dengan badge jumlah yang belum dibaca.
 mixin NotifikasiJadwal<T extends StatefulWidget> on State<T> {
   KotakPasien get kotak;
   OverlayEntry? banner;
@@ -60,6 +73,8 @@ mixin NotifikasiJadwal<T extends StatefulWidget> on State<T> {
     banner = null;
   }
 
+  // Dipanggil saat ada notifikasi baru. Mengirim sinyal ke halaman terkait dan menampilkan banner selama
+  // 10 detik.
   void peristiwaJadwal(Map<String, dynamic> row) {
     if (!mounted) return;
     final sendiri = row['actor_id'] == kotak.api.userId;
@@ -84,6 +99,7 @@ mixin NotifikasiJadwal<T extends StatefulWidget> on State<T> {
     timerBanner = Timer(const Duration(seconds: 10), tutupNotifikasi);
   }
 
+  // Ikon lonceng yang ikut berubah saat isi kotak notifikasi berubah.
   Widget lonceng() => ListenableBuilder(
     listenable: kotak,
     builder: (c, _) => IconButton(
@@ -107,6 +123,8 @@ mixin NotifikasiJadwal<T extends StatefulWidget> on State<T> {
   }
 }
 
+// Pusat notifikasi untuk pasien dan admin. Memuat daftar, mendengarkan notifikasi baru lewat Realtime,
+// dan mengelola token push Firebase.
 class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
   KotakPasien(this.api, this.onBaru, this.onTapPush, {this.admin = false});
   final bool admin;
@@ -123,6 +141,7 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
   bool realtimeAktif = false;
   final masukSaatMuat = <String, Map<String, dynamic>>{};
   int putaran = 0;
+  // Sinkronisasi berkala sebagai cadangan jika koneksi Realtime terputus.
   void sinkronkan(Timer _) {
     // A transaction can commit after a newer event was already fetched.
     putaran++;
@@ -145,6 +164,8 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
   bool pushDipilih = false, izinDitolak = false, sisaDilepas = false;
   Future<void> antreAdmin = Future.value();
   String get kunciPushAdmin => 'push_admin_${api.userId}';
+  // Memulai pemantauan, yaitu memuat daftar, berlangganan Realtime, memasang timer sinkronisasi, dan
+  // menyiapkan push di Android.
   void mulaiPantau() {
     WidgetsBinding.instance.addObserver(this);
     unawaited(muat());
@@ -153,6 +174,7 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
     if (androidPush) unawaited(siapkanPush());
   }
 
+  // Berlangganan penambahan baris pada tabel visit_notifications milik pengguna lewat Supabase Realtime.
   void langgananNotifikasi() {
     saluran = api.supabase
         .channel('notifikasi:${api.userId}')
@@ -174,6 +196,7 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
         });
   }
 
+  // Menerima notifikasi baru dari Realtime lalu memasukkannya ke daftar.
   void terimaRealtime(Map<String, dynamic> row) {
     if (!aktif || row['user_id'] != api.userId || row['id'] is! String) return;
     final id = row['id'] as String;
@@ -190,6 +213,7 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
     return urutan == 0 ? (a['id'] as String).compareTo(b['id']) : urutan;
   }
 
+  // Saat aplikasi kembali dibuka, notifikasi dimuat ulang. Saat aplikasi di latar, timer dihentikan.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive) return;
@@ -202,6 +226,7 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  // Memuat notifikasi dari database per 100 baris lalu menggabungkannya dengan data yang sudah ada.
   Future<void> muat({bool lengkap = true}) async {
     if (!aktif || memuat) return;
     memuat = true;
@@ -250,6 +275,8 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  // Menyiapkan Firebase Cloud Messaging, yaitu mendengarkan pesan masuk dan ketukan notifikasi, lalu
+  // mendaftarkan token perangkat.
   Future<void> siapkanPush() async {
     try {
       await Firebase.initializeApp();
@@ -297,6 +324,7 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
     return berikut;
   }
 
+  // Menyimpan token perangkat ke database dan menonaktifkan token lama.
   Future<void> simpanToken(String t) async {
     if (!aktif || melepas || (admin && !pushDipilih)) return;
     final lama = token;
@@ -314,6 +342,7 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  // Meminta izin notifikasi Android lalu mendaftarkan perangkat.
   Future<String> mintaPush() async {
     if (!firebaseSiap) {
       return 'Konfigurasi Firebase perangkat ini belum tersedia.';
@@ -338,6 +367,7 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
     return berikut;
   }
 
+  // Mengecek status push admin. Pilihan admin disimpan di SharedPreferences, seperti pada Pertemuan 10.
   Future<void> segarkanPushAdmin() async {
     if (!admin || !firebaseSiap) return;
     await urutAdmin(() async {
@@ -381,6 +411,7 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
     sisaDilepas = true;
   }
 
+  // Mengaktifkan atau mematikan push admin di perangkat ini.
   Future<String> aturPushAdmin(bool nyala) => urutAdmin(() async {
     if (!firebaseSiap) {
       return 'Konfigurasi Firebase perangkat ini belum tersedia.';
@@ -430,6 +461,7 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
         : 'Notifikasi push admin dinonaktifkan. Kotak masuk tetap tersedia.';
   });
 
+  // Membaca atau mengubah pilihan pengingat sehari sebelum kunjungan.
   Future<void> preferensi([bool? nilai]) async {
     final hasil = await api.supabase.rpc(
       'visit_reminders',
@@ -441,6 +473,7 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  // Menandai satu notifikasi sudah dibaca lalu mengembalikan datanya.
   Future<Map<String, dynamic>?> baca(String id) async {
     final row = await api.supabase
         .from('visit_notifications')
@@ -465,6 +498,8 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
     return aktif ? dibaca : null;
   }
 
+  // Melepas token perangkat sebelum keluar, supaya notifikasi akun ini tidak masuk ke perangkat yang
+  // sama.
   Future<void> sebelumLogout() async {
     if (!androidPush || !firebaseSiap) return;
     melepas = true;
@@ -509,6 +544,7 @@ class KotakPasien extends ChangeNotifier with WidgetsBindingObserver {
   }
 }
 
+// Membuka detail reservasi dari sebuah notifikasi.
 Future<void> bukaPemberitahuan(
   BuildContext context,
   KotakPasien kotak,
@@ -582,12 +618,14 @@ Future<void> bukaPushAdmin(
   );
 }
 
+// Mengambil id usulan dari kunci peristiwa notifikasi.
 String? asalUsulan(Map<String, dynamic> row) {
   if (row['kind'] != 'proposal') return null;
   final bagian = (row['event_key'] as String?)?.split('/');
   return bagian != null && bagian.length >= 2 ? bagian[1] : null;
 }
 
+// Halaman kotak masuk notifikasi, lengkap dengan pengaturan push dan pengingat.
 class NotifikasiPage extends StatefulWidget {
   const NotifikasiPage({super.key, required this.kotak});
   final KotakPasien kotak;
@@ -715,6 +753,7 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
   }
 }
 
+// Banner notifikasi yang muncul di atas layar. Judul dan ikonnya menyesuaikan jenis notifikasi.
 class BannerKunjungan extends StatelessWidget {
   const BannerKunjungan({
     super.key,

@@ -1,3 +1,7 @@
+// REFERENSI
+// UTS Moprog, file jadwal_page.dart, memilih tanggal dan jam kunjungan.
+// https://github.com/FerdinandJustin/UTS-Moprog
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -5,6 +9,8 @@ import 'jadwal_page.dart';
 import 'denteasy_ui.dart';
 import 'model_reservasi.dart';
 
+// Halaman memilih jadwal pengganti. Pasien memindahkan jadwal langsung, sedangkan admin hanya mengirim
+// usulan yang menunggu persetujuan pasien.
 class PilihPengganti extends StatefulWidget {
   const PilihPengganti({
     super.key,
@@ -32,6 +38,7 @@ class _PilihPenggantiState extends State<PilihPengganti> {
   Slot? dipilih;
   int permintaan = 0;
 
+  // Tanggal awal kalender, yaitu tanggal kunjungan lama jika masih dalam 30 hari ke depan.
   DateTime tanggalAwal() {
     final sekarang = hariKunjungan(DateTime.now());
     final lama = hariKunjungan(widget.kunjungan.slot.mulai);
@@ -52,6 +59,7 @@ class _PilihPenggantiState extends State<PilihPengganti> {
     refresh();
   }
 
+  // Memuat dokter dan jam praktik pada tanggal terpilih lewat fungsi database visit_change_day.
   Future<void> refresh() async {
     final nomor = ++permintaan;
     setState(() {
@@ -105,6 +113,7 @@ class _PilihPenggantiState extends State<PilihPengganti> {
     }
   }
 
+  // Menampilkan perbandingan jadwal lama dan baru, lalu mengirim perubahan setelah dikonfirmasi.
   Future<void> pilih(Map<String, dynamic> row) async {
     if (sibuk) return;
     final reservasi = widget.kunjungan;
@@ -144,10 +153,13 @@ class _PilihPenggantiState extends State<PilihPengganti> {
     try {
       final pilihan =
           '${row["doctor_id"]}/${row["start_at"]}/${alasan.text.trim()}';
+      // Kode permintaan hanya diganti jika pilihan berubah, supaya pengulangan pilihan yang sama tidak
+      // membuat perubahan ganda.
       if (pilihan != kunciPilihan) {
         request = requestIdBaru();
         kunciPilihan = pilihan;
       }
+      // Pasien memakai fungsi move_visit, admin memakai propose_visit_move.
       await widget.db.rpc(
         widget.admin ? 'propose_visit_move' : 'move_visit',
         params: {
@@ -256,6 +268,7 @@ class _PilihPenggantiState extends State<PilihPengganti> {
       ),
     ),
   );
+  // Menampilkan jam praktik dokter terpilih dengan komponen KisiJam dari halaman jadwal.
   Widget kisiHari() {
     if (memuat) {
       return const Column(
@@ -303,6 +316,7 @@ class _PilihPenggantiState extends State<PilihPengganti> {
     );
   }
 
+  // Memeriksa jam yang dipilih lalu membuka dialog konfirmasi.
   void tinjau() {
     final slot = dipilih;
     if (slot == null || !slot.mulai.isAfter(DateTime.now())) {

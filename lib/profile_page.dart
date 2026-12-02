@@ -1,3 +1,10 @@
+// REFERENSI
+// UTS Moprog, file profile_page.dart, kartu profil, isian data pasien, saklar pengingat, dan tombol keluar.
+// https://github.com/FerdinandJustin/UTS-Moprog
+// Praktikum Pertemuan 10, file main.dart, SwitchListTile untuk pengaturan.
+// Dokumentasi Supabase Dart, mengubah data dengan update.
+// https://supabase.com/docs/reference/dart/update
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -5,6 +12,8 @@ import 'bantuan_page.dart';
 
 import 'denteasy_ui.dart';
 
+// Halaman akun. Pasien mengubah nama dan telepon, mengatur pengingat, membuka bantuan, dan keluar.
+// Dikembangkan dari profile_page di UTS yang datanya masih tetap.
 class ProfilePage extends StatefulWidget {
   const ProfilePage({
     super.key,
@@ -26,6 +35,7 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
+  // Kunci form untuk menjalankan validasi isian.
   final form = GlobalKey<FormState>();
   final nama = TextEditingController();
   final telepon = TextEditingController();
@@ -50,6 +60,7 @@ class _ProfilePageState extends State<ProfilePage> {
     super.dispose();
   }
 
+  // Membaca profil pengguna dari tabel profiles.
   Future<void> loadProfil() async {
     setState(() {
       loading = true;
@@ -87,6 +98,7 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  // Menyimpan perubahan profil, baik nama dan telepon maupun saklar pengingat.
   Future<void> simpanProfil(Map<String, dynamic> perubahan) async {
     if (menyimpan || keluar) return;
     final onPengingatBerubah = widget.onPengingatBerubah;
@@ -124,6 +136,7 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  // Keluar dari akun. Token notifikasi dilepas dulu sebelum sesi diakhiri.
   Future<void> logout() async {
     if (keluar || menyimpan) return;
     setState(() {
@@ -187,6 +200,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 10),
+                // Isian nama dan telepon beserta validasinya.
                 TextFormField(
                   controller: nama,
                   enabled: !sibuk,
@@ -232,6 +246,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           ),
                         ),
                         const SizedBox(width: 12),
+                        // Saklar pengingat reservasi di Beranda, seperti saklar pengingat di UTS.
                         Switch(
                           value: pengingat,
                           onChanged: sibuk

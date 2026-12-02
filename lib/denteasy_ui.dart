@@ -1,5 +1,15 @@
+// REFERENSI
+// Praktikum Pertemuan 11, file main.dart, pengaturan ThemeData dengan ColorScheme.fromSeed.
+// UTS Moprog, file ringkasan_page.dart, kotak putih pembungkus yang menjadi dasar class Panel.
+// https://github.com/FerdinandJustin/UTS-Moprog
+// Dokumentasi Flutter, tema aplikasi.
+// https://docs.flutter.dev/cookbook/design/themes
+// Dokumentasi Flutter, validasi isian form.
+// https://docs.flutter.dev/cookbook/forms/validation
+
 import 'package:flutter/material.dart';
 
+// Warna dasar aplikasi.
 const biruDentEasy = Color(0xFF1656BA);
 const tintaDentEasy = Color(0xFF102A43);
 const latarDentEasy = Color(0xFFF4F7FB);
@@ -8,6 +18,7 @@ const garisDentEasy = Color(0xFFDCE5F0);
 const latarTidakHadir = Color(0xFFFFF3DB);
 const warnaTidakHadir = Color(0xFF79500F);
 
+// Logo simbol DentEasy, dengan pilihan latar lingkaran putih.
 class SimbolDentEasy extends StatelessWidget {
   const SimbolDentEasy({
     super.key,
@@ -42,6 +53,7 @@ class SimbolDentEasy extends StatelessWidget {
   }
 }
 
+// Tema seluruh aplikasi, yaitu warna, bentuk tombol, kartu, dan kolom isian.
 ThemeData temaDentEasy() {
   final warna = ColorScheme.fromSeed(
     seedColor: biruDentEasy,
@@ -160,6 +172,7 @@ ThemeData temaDentEasy() {
   );
 }
 
+// Daftar bergulir standar untuk semua halaman. Di layar lebar, isinya dibatasi dan diletakkan di tengah.
 class DaftarHalaman extends StatelessWidget {
   const DaftarHalaman({
     super.key,
@@ -191,6 +204,7 @@ class DaftarHalaman extends StatelessWidget {
   }
 }
 
+// Kotak kartu pembungkus isi yang dipakai berulang di banyak halaman.
 class Panel extends StatelessWidget {
   const Panel({
     super.key,
@@ -212,6 +226,7 @@ class Panel extends StatelessWidget {
   }
 }
 
+// Area tombol aksi di bagian bawah halaman.
 class AreaTindakan extends StatelessWidget {
   const AreaTindakan({super.key, required this.child});
 
@@ -242,6 +257,7 @@ class AreaTindakan extends StatelessWidget {
   }
 }
 
+// Panel pesan singkat berikon untuk keadaan kosong atau error, bisa diberi tombol aksi.
 class PesanPanel extends StatelessWidget {
   const PesanPanel(this.teks, {super.key, required this.ikon, this.aksi});
 
@@ -273,6 +289,7 @@ class PesanPanel extends StatelessWidget {
   }
 }
 
+// Ikon di dalam kotak bersudut bulat berwarna biru muda.
 class IkonDentEasy extends StatelessWidget {
   const IkonDentEasy(this.ikon, {super.key, this.ukuran = 42});
 
@@ -296,6 +313,7 @@ class IkonDentEasy extends StatelessWidget {
 
 const fotoLayarAwal = 'assets/gigi.png';
 const fotoLayarMasuk = 'assets/dentist.jpg';
+// Daftar foto bawaan aplikasi yang bisa dipilih admin.
 const fotoBawaan = {
   fotoLayarAwal: 'Pemeriksaan gigi',
   fotoLayarMasuk: 'Dokter gigi',
@@ -317,11 +335,13 @@ final dekorasiGradasiFoto = BoxDecoration(
   ),
 );
 
+// Mengecek apakah teks berupa tautan gambar HTTPS yang aman dipakai.
 bool tautanFotoValid(String foto) =>
     RegExp(r'^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/[^\s]*$').hasMatch(foto) &&
     foto.length <= 2048 &&
     Uri.tryParse(foto)?.hasAuthority == true;
 
+// Menampilkan foto dari internet jika berupa tautan, atau dari aset aplikasi jika bukan.
 class FotoDentEasy extends StatelessWidget {
   const FotoDentEasy(
     this.foto, {
@@ -349,6 +369,7 @@ class FotoDentEasy extends StatelessWidget {
   );
 }
 
+// Fungsi validasi isian form. Mengembalikan pesan error, atau null jika isian sudah benar.
 String? validasiEmail(String? nilai) {
   final email = nilai?.trim() ?? '';
   if (email.isEmpty) return 'Masukkan email.';

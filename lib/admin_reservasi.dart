@@ -1,3 +1,9 @@
+// REFERENSI
+// UTS Moprog, file ringkasan_page.dart, rincian layanan, add-on, dan total.
+// https://github.com/FerdinandJustin/UTS-Moprog
+// Dokumentasi Supabase Dart, memanggil fungsi database dengan rpc.
+// https://supabase.com/docs/reference/dart/rpc
+
 import 'package:flutter/material.dart';
 
 import 'perubahan_jadwal.dart';
@@ -9,6 +15,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'denteasy_ui.dart';
 import 'model_reservasi.dart';
 
+// Mengambil reservasi untuk admin, bisa dibatasi pada satu minggu agenda atau satu pasien. Dibaca per 200 baris.
 Future<List<Map<String, dynamic>>> muatKunjunganAdmin(
   SupabaseClient db, {
   DateTime? awalAgenda,
@@ -43,6 +50,7 @@ Future<List<Map<String, dynamic>>> muatKunjunganAdmin(
   }
 }
 
+// Warna dan ikon untuk setiap status reservasi.
 (Color, Color, IconData) tampilanStatusReservasi(String status) =>
     switch (status) {
       'completed' => (
@@ -67,6 +75,7 @@ Future<List<Map<String, dynamic>>> muatKunjunganAdmin(
       ),
     };
 
+// Lencana kecil berisi status reservasi.
 class LencanaReservasi extends StatelessWidget {
   const LencanaReservasi(this.status, {super.key});
 
@@ -100,6 +109,7 @@ class LencanaReservasi extends StatelessWidget {
   }
 }
 
+// Keterangan tambahan untuk kunjungan yang sedang berlangsung atau sudah lewat.
 String? keteranganWaktuAdmin(Reservasi reservasi, DateTime sekarang) {
   if (reservasi.status != 'confirmed' || reservasi.mendatang(sekarang)) {
     return null;
@@ -109,6 +119,7 @@ String? keteranganWaktuAdmin(Reservasi reservasi, DateTime sekarang) {
       : 'Jadwal lewat · hasil kunjungan belum dicatat';
 }
 
+// Tindakan admin pada reservasi, yaitu batalkan, tandai selesai, atau tandai tidak hadir.
 enum _TindakanReservasi {
   batalkan('cancel', 'Batalkan kunjungan?'),
   selesai('complete', 'Tandai kunjungan selesai?'),
@@ -120,6 +131,7 @@ enum _TindakanReservasi {
   final String judul;
 }
 
+// Halaman detail reservasi untuk admin, berisi data pasien, rincian biaya, dan tombol tindakan.
 class AdminDetail extends StatefulWidget {
   const AdminDetail({
     super.key,
@@ -147,6 +159,7 @@ class _AdminDetailState extends State<AdminDetail>
     revisi++;
   });
   late Future<Map<String, dynamic>> data = muatDetail();
+  // Mengambil satu reservasi lengkap dengan profil pasien, layanan, add-on, dan pembayaran.
   Future<Map<String, dynamic>> muatDetail() async => await widget.db
       .from('reservations')
       .select(
@@ -156,6 +169,8 @@ class _AdminDetailState extends State<AdminDetail>
       .single();
   bool sibuk = false;
   String? error;
+  // Menampilkan dialog konfirmasi lalu menjalankan tindakan admin lewat fungsi database. Pembatalan
+  // wajib disertai alasan.
   Future<void> tindakan(_TindakanReservasi pilihan, [int? versi]) async {
     final batal = pilihan == _TindakanReservasi.batalkan;
     String alasan = '';
@@ -435,6 +450,7 @@ class _AdminDetailState extends State<AdminDetail>
   );
 }
 
+// Membuka riwayat seluruh reservasi seorang pasien.
 Future<void> bukaRiwayatPasien(
   BuildContext context,
   SupabaseClient db,
@@ -451,6 +467,7 @@ Future<void> bukaRiwayatPasien(
   ),
 );
 
+// Halaman riwayat pasien untuk admin, dikelompokkan per hari.
 class _RiwayatPasienAdmin extends StatefulWidget {
   const _RiwayatPasienAdmin({
     required this.db,

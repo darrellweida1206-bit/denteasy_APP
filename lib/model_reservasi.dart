@@ -1,5 +1,12 @@
+// REFERENSI
+// UTS Moprog, file data.dart, class Layanan dan ItemKeranjang serta fungsi totalHarga, totalDurasi, dan formattingHarga.
+// https://github.com/FerdinandJustin/UTS-Moprog
+// Praktikum Pertemuan 11, file song.dart, factory fromJson untuk mengubah JSON menjadi
+//   objek.
+
 import 'dart:math';
 
+// Data satu layanan klinik. Berasal dari class Layanan di UTS, kini isinya datang dari Supabase.
 class Layanan {
   const Layanan({
     required this.id,
@@ -17,6 +24,7 @@ class Layanan {
   final int harga;
   final int durasi;
 
+  // Mengubah data JSON dari Supabase menjadi objek Layanan.
   factory Layanan.fromJson(Map<String, dynamic> json) => Layanan(
     id: json['id'] as int,
     nama: json['name'] as String,
@@ -27,6 +35,7 @@ class Layanan {
   );
 }
 
+// Data satu add-on, yaitu tambahan opsional pada layanan.
 class Addon {
   const Addon({required this.id, required this.nama, required this.harga});
 
@@ -41,6 +50,7 @@ class Addon {
   );
 }
 
+// Satu item keranjang, berisi layanan dan add-on yang dipilih.
 class ItemKeranjang {
   ItemKeranjang({
     this.id,
@@ -57,8 +67,10 @@ class ItemKeranjang {
   final bool layananAktif;
   final bool addonTidakAktif;
 
+  // Item hanya bisa dipesan jika layanan masih aktif dan tidak ada add-on yang dinonaktifkan.
   bool get bisaDipesan => layananAktif && !addonTidakAktif;
 
+  // Total harga item, yaitu harga layanan ditambah harga semua add-on.
   int get total {
     int harga = layanan.harga;
     for (final addon in addons) {
@@ -67,6 +79,7 @@ class ItemKeranjang {
     return harga;
   }
 
+  // Membaca satu baris keranjang beserta layanan dan add-on dari JSON.
   factory ItemKeranjang.fromJson(Map<String, dynamic> json) {
     final layanan = json['services'] as Map<String, dynamic>?;
     final addons = <Addon>[];
@@ -105,6 +118,7 @@ class ItemKeranjang {
   }
 }
 
+// Menjumlahkan total harga semua item.
 int totalHarga(List<ItemKeranjang> items) {
   int hasil = 0;
   for (final item in items) {
@@ -113,6 +127,7 @@ int totalHarga(List<ItemKeranjang> items) {
   return hasil;
 }
 
+// Menjumlahkan durasi semua layanan dalam menit.
 int totalDurasi(List<ItemKeranjang> items) {
   int hasil = 0;
   for (final item in items) {
@@ -121,6 +136,7 @@ int totalDurasi(List<ItemKeranjang> items) {
   return hasil;
 }
 
+// Mengubah angka menjadi format rupiah, contoh 350000 menjadi Rp 350.000.
 String formattingHarga(int harga) {
   String angka = harga.toString();
   String hasil = '';
@@ -157,6 +173,7 @@ String jamWib(DateTime waktu) {
   return '${duaDigit(wib.hour)}.${duaDigit(wib.minute)}';
 }
 
+// Satu rentang waktu kunjungan, dari jam mulai sampai jam selesai.
 class Slot {
   const Slot(this.mulai, this.selesai);
   final DateTime mulai;
@@ -165,6 +182,7 @@ class Slot {
     DateTime.parse(data['start_at'] as String).toUtc(),
     DateTime.parse(data['end_at'] as String).toUtc(),
   );
+  // Pembatalan mandiri ditutup 2 jam sebelum kunjungan dimulai.
   DateTime get batasBatal => mulai.subtract(const Duration(hours: 2));
   String get aturanBatal => DateTime.now().isAfter(batasBatal)
       ? 'Pembatalan mandiri sudah ditutup. Hubungi klinik untuk bantuan.'
@@ -172,8 +190,10 @@ class Slot {
   String get rentang => '${jamWib(mulai)}–${jamWib(selesai)} WIB';
 }
 
+// Status satu jam praktik pada layar pilih jadwal.
 enum StatusSlotJadwal { tersedia, tidakTersedia, lewat, saatIni }
 
+// Satu jam praktik beserta statusnya, yaitu tersedia, terisi, sudah lewat, atau sedang berlangsung.
 class SlotJadwal {
   const SlotJadwal(this.slot, this.status);
 
@@ -195,6 +215,7 @@ class SlotJadwal {
       : StatusSlotJadwal.lewat;
 }
 
+// Data pesanan yang sedang diproses, yaitu layanan, dokter, dan jam yang dipilih.
 class Checkout {
   Checkout({
     required List<ItemKeranjang> items,
@@ -208,9 +229,12 @@ class Checkout {
   final Slot slot;
   int get total => totalHarga(items);
   int get menit => totalDurasi(items);
+  // Deposit simulasi sebesar 30 persen dari total, dengan pembagian bulat.
   int get deposit => total * 3 ~/ 10;
 }
 
+// Membuat kode unik berbentuk UUID untuk satu percobaan transaksi, supaya transaksi yang diulang tidak
+// tercatat dua kali.
 String requestIdBaru() {
   final acak = Random.secure();
   final bytes = List.generate(16, (_) => acak.nextInt(256));
@@ -223,6 +247,7 @@ String requestIdBaru() {
 
 enum PerbaikanCheckout { jadwal, layanan }
 
+// Teks status reservasi yang ditampilkan ke pengguna.
 const labelStatusReservasi = {
   'confirmed': 'Terkonfirmasi',
   'completed': 'Selesai',
@@ -236,6 +261,7 @@ DateTime hariKunjungan(DateTime waktu) {
   return DateTime.utc(wib.year, wib.month, wib.day);
 }
 
+// Mengelompokkan kunjungan per hari, lalu mengurutkannya berdasarkan jam.
 Map<DateTime, List<T>> kelompokKunjungan<T>(
   Iterable<T> data,
   DateTime Function(T) mulai, {
@@ -257,6 +283,7 @@ Map<DateTime, List<T>> kelompokKunjungan<T>(
   return terurut;
 }
 
+// Data satu reservasi yang diterima dari Supabase.
 class Reservasi {
   Reservasi.fromJson(Map<String, dynamic> data)
     : versi = data['schedule_version'] as int?,
@@ -274,6 +301,7 @@ class Reservasi {
   final String? alasan;
   final int? versi;
   final bool? ubahMandiriTerpakai;
+  // Reservasi bisa dibatalkan selama masih terkonfirmasi dan belum lewat batas pembatalan.
   bool dapatBatal(DateTime now) =>
       status == 'confirmed' && !now.isAfter(slot.batasBatal);
   final String id;
@@ -290,6 +318,7 @@ class Reservasi {
   bool mendatang(DateTime sekarang) =>
       status == 'confirmed' && slot.mulai.isAfter(sekarang);
 
+  // Teks status yang menyesuaikan waktu, misalnya sedang berlangsung atau sudah berlalu.
   String labelStatus(DateTime sekarang) {
     // Waktu membedakan jadwal terkonfirmasi. Hasil akhir berasal dari klinik.
     if (status != 'confirmed') {
@@ -300,6 +329,7 @@ class Reservasi {
     return 'Jadwal telah berlalu';
   }
 
+  // Menghitung kapan tampilan status akan berubah, dipakai untuk menjadwalkan pembaruan layar.
   DateTime? perubahanStatusBerikutnya(DateTime sekarang) {
     if (status != 'confirmed') return null;
     if (!sekarang.isAfter(slot.batasBatal)) {
@@ -311,6 +341,7 @@ class Reservasi {
   }
 }
 
+// Reservasi lengkap beserta daftar layanan dan metode pembayaran.
 class RincianReservasi {
   RincianReservasi.fromJson(Map<String, dynamic> data)
     : reservasi = Reservasi.fromJson(data),

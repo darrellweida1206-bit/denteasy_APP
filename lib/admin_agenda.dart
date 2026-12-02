@@ -1,9 +1,14 @@
+// REFERENSI
+// UTS Moprog, file jadwal_page.dart, ide kalender berisi kotak tanggal yang bisa dipilih.
+// https://github.com/FerdinandJustin/UTS-Moprog
+
 import 'package:flutter/material.dart';
 
 import 'admin_reservasi.dart';
 import 'denteasy_ui.dart';
 import 'model_reservasi.dart';
 
+// Menyusun tampilan agenda tujuh hari, yaitu kalender, ringkasan status, dan daftar kunjungan per hari.
 List<Widget> ringkasanAgenda(
   BuildContext context,
   List<Map<String, dynamic>> rows, {
@@ -30,6 +35,7 @@ List<Widget> ringkasanAgenda(
       if (hariAgenda == null || hariAgenda == e.key) e.key: e.value,
   };
   final kunjungan = tampilan.values.expand((v) => v);
+  // Kunjungan terkonfirmasi yang jamnya sudah lewat tetapi hasilnya belum dicatat.
   bool perluTinjau(Map<String, dynamic> r) =>
       r['status'] == 'confirmed' && !DateTime.parse(r['end_at']).isAfter(now);
   final untukDitinjau = kunjungan.where(perluTinjau).length;
@@ -88,6 +94,7 @@ List<Widget> ringkasanAgenda(
   ];
 }
 
+// Panel jumlah kunjungan untuk setiap status.
 class RingkasanStatusAgenda extends StatelessWidget {
   const RingkasanStatusAgenda({super.key, required this.jumlahPerStatus});
 
@@ -149,6 +156,8 @@ class RingkasanStatusAgenda extends StatelessWidget {
   }
 }
 
+// Kalender tujuh hari berisi kotak tanggal beserta jumlah janji. Idenya dari kalender di UTS, tetapi
+// kini berbentuk deretan tujuh hari.
 class KalenderAgenda extends StatelessWidget {
   const KalenderAgenda({
     super.key,
@@ -165,6 +174,7 @@ class KalenderAgenda extends StatelessWidget {
   final void Function(DateTime, DateTime?) pindahPeriode;
   final ValueChanged<DateTime?> pilihHari;
 
+  // Satu kotak hari. Kotak yang dipilih diberi warna utama.
   Widget tombolHari(
     BuildContext context,
     DateTime hari,
@@ -308,6 +318,7 @@ class KalenderAgenda extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
+        // Lebar kotak menyesuaikan layar, dan bisa digeser ke samping jika layar sempit.
         LayoutBuilder(
           builder: (context, batas) {
             final lebar = ((batas.maxWidth - 6 * jarakKotak) / 7).clamp(

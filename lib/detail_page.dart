@@ -1,3 +1,7 @@
+// REFERENSI
+// UTS Moprog, file detail_page.dart, add-on yang dicentang, estimasi total, dan tombol reservasi langsung.
+// https://github.com/FerdinandJustin/UTS-Moprog
+
 import 'package:flutter/material.dart';
 
 import 'denteasy_ui.dart';
@@ -5,6 +9,8 @@ import 'jadwal_page.dart';
 import 'model_reservasi.dart';
 import 'supabase_service.dart';
 
+// Halaman detail layanan. Pasien memilih add-on, lalu reservasi langsung atau menyimpan ke keranjang.
+// Halaman ini juga dipakai untuk mengedit add-on item keranjang.
 class DetailPage extends StatefulWidget {
   const DetailPage({
     super.key,
@@ -27,6 +33,7 @@ class DetailPage extends StatefulWidget {
 
 class _DetailPageState extends State<DetailPage> {
   List<Addon> addons = [];
+  // Kumpulan id add-on yang sedang dicentang.
   final addonDipilih = <int>{};
   bool adaDiKeranjang = false;
   bool addonTidakAktif = false;
@@ -42,6 +49,8 @@ class _DetailPageState extends State<DetailPage> {
     loadPilihan();
   }
 
+  // Memuat add-on layanan dan pilihan yang sudah tersimpan di keranjang. Add-on lama yang sudah nonaktif
+  // dibuang dari pilihan.
   Future<void> loadPilihan() async {
     setState(() {
       loading = true;
@@ -77,6 +86,7 @@ class _DetailPageState extends State<DetailPage> {
     }
   }
 
+  // Menyimpan layanan dan add-on terpilih ke keranjang.
   Future<void> simpanKeKeranjang() async {
     if (loading || gagalMuat || menyimpan) return;
     setState(() {
@@ -107,6 +117,7 @@ class _DetailPageState extends State<DetailPage> {
     }
   }
 
+  // Reservasi langsung, yaitu ke halaman jadwal tanpa lewat keranjang.
   void bukaJadwal(ItemKeranjang item) {
     Navigator.push(
       context,
@@ -125,6 +136,7 @@ class _DetailPageState extends State<DetailPage> {
   Widget build(BuildContext context) {
     final layanan = widget.layanan;
     final bisaLanjut = !loading && !gagalMuat && !menyimpan;
+    // Item sementara dari pilihan saat ini, dipakai untuk menghitung estimasi total.
     final item = ItemKeranjang(
       layanan: layanan,
       addons: addons.where((addon) => addonDipilih.contains(addon.id)).toList(),
@@ -200,6 +212,7 @@ class _DetailPageState extends State<DetailPage> {
                   const SizedBox(height: 10),
                 ],
 
+                // Satu baris centang untuk setiap add-on.
                 for (final addon in addons)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
@@ -235,6 +248,7 @@ class _DetailPageState extends State<DetailPage> {
             ],
           ),
         ),
+        // Bagian bawah halaman. Menampilkan estimasi total dan tombol aksi.
         bottomNavigationBar: AreaTindakan(
           child: Column(
             mainAxisSize: MainAxisSize.min,

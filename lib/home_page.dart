@@ -1,3 +1,9 @@
+// REFERENSI
+// UTS Moprog, file home_page.dart, kartu layanan, kolom cari, dan membuka halaman detail layanan.
+// https://github.com/FerdinandJustin/UTS-Moprog
+// Praktikum Pertemuan 11, file main.dart, kolom cari dengan status memuat, gagal, dan
+//   hasil kosong.
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -8,6 +14,7 @@ import 'model_reservasi.dart';
 import 'reservasi_pasien_page.dart';
 import 'supabase_service.dart';
 
+// Halaman Beranda. Menampilkan pengingat kunjungan, kolom cari, dan daftar layanan.
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -33,6 +40,7 @@ class _HomePageState extends State<HomePage> {
   String pencarian = '';
   bool loading = false;
   bool gagal = false;
+  // Hasil pembacaan pengingat kunjungan berikutnya, ditampilkan memakai FutureBuilder.
   late Future<Reservasi?> pengingat;
   Timer? timerPengingat;
   int permintaanPengingat = 0;
@@ -58,6 +66,7 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
+  // Memuat pengingat lalu memasang timer agar kartu pengingat hilang tepat saat kunjungan dimulai.
   Future<Reservasi?> loadPengingat() async {
     timerPengingat?.cancel();
     final permintaan = ++permintaanPengingat;
@@ -90,6 +99,7 @@ class _HomePageState extends State<HomePage> {
     if (mounted) perbaruiPengingat();
   }
 
+  // Memuat daftar layanan dari Supabase, dengan status memuat dan gagal seperti pada Pertemuan 11.
   Future<void> loadLayanan() async {
     if (loading) return;
     setState(() {
@@ -106,6 +116,7 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  // Membuka halaman detail layanan, lalu memuat ulang Beranda saat kembali.
   Future<void> bukaDetail(Layanan item) async {
     FocusScope.of(context).unfocus();
     await Navigator.push(
@@ -122,6 +133,7 @@ class _HomePageState extends State<HomePage> {
     if (mounted) await muatUlangBeranda();
   }
 
+  // Satu kartu layanan berisi foto, nama, durasi, dan harga.
   Widget kartuLayanan(Layanan item) {
     final tema = Theme.of(context);
     return Card(
@@ -182,6 +194,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    // Menyaring layanan berdasarkan kata di kolom cari.
     final hasil = layanan.where(
       (item) => item.nama.toLowerCase().contains(pencarian),
     );
@@ -239,6 +252,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
               const SizedBox(height: 18),
+              // Kartu pengingat. Hanya tampil jika ada kunjungan terkonfirmasi yang akan datang.
               FutureBuilder<Reservasi?>(
                 future: pengingat,
                 builder: (context, snapshot) {
@@ -280,6 +294,7 @@ class _HomePageState extends State<HomePage> {
                   );
                 },
               ),
+              // Kolom cari layanan, hasilnya langsung diperbarui saat mengetik.
               TextField(
                 decoration: const InputDecoration(
                   labelText: 'Cari layanan',
@@ -294,6 +309,8 @@ class _HomePageState extends State<HomePage> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 12),
+              // Tampilan daftar sesuai keadaan, yaitu memuat, gagal, kosong, tidak cocok, atau daftar
+              // kartu.
               if (loading)
                 const LinearProgressIndicator()
               else if (gagal) ...[

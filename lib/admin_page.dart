@@ -1,3 +1,10 @@
+// REFERENSI
+// Praktikum Pertemuan 12, file main.dart, alur membaca, menambah, dan mengubah data.
+// UTS Moprog, file home_page.dart, menu bawah BottomNavigationBar.
+// https://github.com/FerdinandJustin/UTS-Moprog
+// Dokumentasi Supabase Dart, membaca data dengan select.
+// https://supabase.com/docs/reference/dart/select
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13,6 +20,7 @@ import 'denteasy_ui.dart';
 import 'model_reservasi.dart';
 import 'tutup_praktik.dart';
 
+// Halaman utama admin dengan empat menu bawah, yaitu Jadwal, Reservasi, Katalog, dan Praktik.
 class AdminPage extends StatefulWidget {
   const AdminPage({super.key, required this.db});
   final SupabaseClient db;
@@ -42,6 +50,7 @@ class _AdminPageState extends State<AdminPage>
   }
 
   bool sedangKeluar = false;
+  // Keluar dari akun admin. Token push dilepas dulu.
   Future<void> keluar() async {
     if (sedangKeluar) return;
     sedangKeluar = true;
@@ -60,6 +69,7 @@ class _AdminPageState extends State<AdminPage>
     }
   }
 
+  // Menu bawah yang sedang aktif.
   int tab = 0;
   String katalog = 'services', cari = '', status = '';
   int? dokter;
@@ -73,6 +83,7 @@ class _AdminPageState extends State<AdminPage>
   late Future<List<Map<String, dynamic>>> data = muat();
   static const judul = ['Jadwal', 'Reservasi', 'Katalog', 'Praktik'];
   String get jenis => tab == 3 ? 'doctors' : katalog;
+  // Memuat data sesuai menu. Akun diperiksa dulu lewat fungsi database, lalu data dibaca per 200 baris.
   Future<List<Map<String, dynamic>>> muat() async {
     final halaman = tab;
     final periode = awalAgenda;
@@ -106,6 +117,7 @@ class _AdminPageState extends State<AdminPage>
     if (tab == 2) dataKatalog[katalog] = data;
   });
 
+  // Berpindah antara katalog layanan dan katalog add-on.
   void pilihKatalog(String baru) {
     if (katalog == baru) return;
     setState(() {
@@ -133,6 +145,7 @@ class _AdminPageState extends State<AdminPage>
     });
   }
 
+  // Membuka form tambah atau edit data master.
   Future<void> edit([Map<String, dynamic>? row]) async {
     final berubah = await Navigator.push<bool>(
       context,
@@ -146,6 +159,7 @@ class _AdminPageState extends State<AdminPage>
     }
   }
 
+  // Membuka detail reservasi.
   Future<void> detail(Map<String, dynamic> r) async {
     await Navigator.push(
       context,
@@ -156,6 +170,7 @@ class _AdminPageState extends State<AdminPage>
     if (mounted) refresh();
   }
 
+  // Kartu satu reservasi untuk admin.
   Widget kartu(Map<String, dynamic> r) {
     final a = Reservasi.fromJson(r);
     final keterangan = keteranganWaktuAdmin(a, DateTime.now());
@@ -217,6 +232,7 @@ class _AdminPageState extends State<AdminPage>
     ];
   }
 
+  // Daftar reservasi dengan pencarian kode atau nama, serta penyaring dokter, status, dan tanggal.
   List<Widget> daftarReservasi(List<Map<String, dynamic>> rows) {
     final now = DateTime.now();
     final mode = Wrap(
@@ -314,6 +330,7 @@ class _AdminPageState extends State<AdminPage>
     ];
   }
 
+  // Mode cari pasien berdasarkan nama atau nomor telepon.
   List<Widget> hasilPencarianPasien(
     List<Map<String, dynamic>> rows,
     Widget mode,
@@ -364,6 +381,8 @@ class _AdminPageState extends State<AdminPage>
     ];
   }
 
+  // Tombol pada menu Katalog dan Praktik, yaitu foto layar, pilihan layanan atau add-on, dan tombol
+  // tambah.
   List<Widget> kontrolMaster() {
     return [
       if (tab == 2) ...[
@@ -405,6 +424,7 @@ class _AdminPageState extends State<AdminPage>
     ];
   }
 
+  // Kerangka halaman. Bagian isi memakai FutureBuilder yang menunggu data dari Supabase.
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -460,6 +480,7 @@ class _AdminPageState extends State<AdminPage>
         },
       ),
     ),
+    // Menu bawah admin.
     bottomNavigationBar: BottomNavigationBar(
       type: BottomNavigationBarType.fixed,
       currentIndex: tab,

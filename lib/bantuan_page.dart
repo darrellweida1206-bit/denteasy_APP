@@ -1,9 +1,15 @@
+// REFERENSI
+// Paket url_launcher, membuka tautan di aplikasi lain.
+// https://pub.dev/packages/url_launcher
+// Dokumentasi WhatsApp Click to Chat, format tautan wa.me.
+
 import 'package:flutter/material.dart';
 
 import 'denteasy_ui.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 
+// Membuat tautan WhatsApp wa.me berisi pesan awal. Mengembalikan null jika nomor tidak valid.
 Uri? tautanBantuan(String nomor, bool reservasi) {
   final angka = nomor.trim().replaceFirst(RegExp(r'^\+'), '');
   if (!RegExp(r'^[1-9][0-9]{7,14}$').hasMatch(angka)) return null;
@@ -14,6 +20,7 @@ Uri? tautanBantuan(String nomor, bool reservasi) {
   });
 }
 
+// Halaman bantuan untuk menghubungi klinik lewat WhatsApp.
 class BantuanPage extends StatefulWidget {
   const BantuanPage({
     super.key,
@@ -36,6 +43,8 @@ class _BantuanPageState extends State<BantuanPage> {
   bool membuka = false;
   bool gagal = false;
 
+  // Membuka WhatsApp memakai url_launcher. Jika gagal, pasien diminta menyalin nomor dan membuka chat
+  // sendiri.
   Future<void> bukaChat() async {
     if (membuka) return;
     setState(() {

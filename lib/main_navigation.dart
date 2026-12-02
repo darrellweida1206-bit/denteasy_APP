@@ -1,3 +1,8 @@
+// REFERENSI
+// Praktikum Pertemuan 3, file praktikum3_improve.dart, BottomNavigationBar.
+// UTS Moprog, file home_page.dart, menu bawah dan badge jumlah item pada ikon keranjang.
+// https://github.com/FerdinandJustin/UTS-Moprog
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -10,6 +15,7 @@ import 'notifikasi.dart';
 import 'reservasi_pasien_page.dart';
 import 'supabase_service.dart';
 
+// Kerangka utama pasien dengan menu bawah Beranda, Keranjang, Reservasi, dan Akun.
 class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key, required this.supabase, required this.user});
 
@@ -23,6 +29,7 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation>
     with NotifikasiJadwal<MainNavigation> {
   int tab = 0;
+  // Kotak notifikasi pasien. Setiap notifikasi baru menampilkan banner dan menyegarkan pengingat.
   @override
   late final KotakPasien kotak = KotakPasien(
     api,
@@ -36,6 +43,7 @@ class _MainNavigationState extends State<MainNavigation>
     },
   );
   int revisiPengingat = 0;
+  // Objek layanan data yang dibagikan ke semua halaman pasien.
   late final api = SupabaseService(
     widget.supabase,
     widget.user.id,
@@ -56,6 +64,8 @@ class _MainNavigationState extends State<MainNavigation>
     loadKeranjang();
   }
 
+  // Memuat isi keranjang. Nomor permintaan dipakai supaya hasil lama tidak menimpa hasil yang lebih
+  // baru.
   Future<void> loadKeranjang() async {
     if (!mounted) return;
     // Hasil lama tidak menimpa pembacaan yang dimulai setelah CRUD.
@@ -83,6 +93,7 @@ class _MainNavigationState extends State<MainNavigation>
     }
   }
 
+  // Menghapus item keranjang lalu memuat ulang keranjang.
   Future<void> hapusItem(int itemId) async {
     if (sedangHapus) return;
     setState(() => sedangHapus = true);
@@ -104,6 +115,7 @@ class _MainNavigationState extends State<MainNavigation>
     }
   }
 
+  // Pindah menu bawah. Keranjang dimuat ulang saat dibuka.
   void gantiTab(int index) {
     setState(() => tab = index);
     if (index == 1) loadKeranjang();
@@ -111,6 +123,7 @@ class _MainNavigationState extends State<MainNavigation>
 
   @override
   Widget build(BuildContext context) {
+    // Memilih halaman sesuai menu yang aktif.
     final halaman = switch (tab) {
       0 => HomePage(
         api: api,
@@ -145,6 +158,7 @@ class _MainNavigationState extends State<MainNavigation>
 
     return Scaffold(
       body: halaman,
+      // Menu bawah. Ikon keranjang punya badge jumlah item, seperti pada UTS.
       bottomNavigationBar: DecoratedBox(
         decoration: const BoxDecoration(
           border: Border(top: BorderSide(color: garisDentEasy)),

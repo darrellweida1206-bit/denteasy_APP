@@ -1,3 +1,15 @@
+// REFERENSI
+// UTS Moprog, file splash_page.dart, layar sambutan dengan tombol Daftar dan Masuk.
+// https://github.com/FerdinandJustin/UTS-Moprog
+// Dokumentasi Supabase Dart, pendaftaran akun dengan signUp.
+// https://supabase.com/docs/reference/dart/auth-signup
+// Dokumentasi Supabase Dart, masuk dengan signInWithPassword.
+// https://supabase.com/docs/reference/dart/auth-signinwithpassword
+// Dokumentasi Supabase, masuk dengan akun Google.
+// https://supabase.com/docs/guides/auth/social-login/auth-google
+// Panduan merek Google, gambar tombol Sign in with Google.
+// https://developers.google.com/identity/branding-guidelines
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,6 +17,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'denteasy_ui.dart';
 
+// Layar sambutan dengan tombol Daftar dan Masuk, perkembangan dari SplashPage di UTS.
 class SplashPage extends StatelessWidget {
   const SplashPage({
     super.key,
@@ -109,6 +122,7 @@ class SplashPage extends StatelessWidget {
   );
 }
 
+// Halaman masuk dengan email dan kata sandi, atau dengan akun Google.
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, required this.supabase, this.emailAwal});
 
@@ -133,6 +147,8 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
+  // Masuk lewat Google memakai OAuth Supabase. Pengguna diarahkan ke halaman Google lalu kembali ke
+  // aplikasi.
   Future<void> masukGoogle() async {
     if (loading) return;
     setState(() {
@@ -161,6 +177,7 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  // Masuk dengan email dan kata sandi lewat Supabase Auth.
   Future<void> masuk() async {
     if (loading || !form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
@@ -355,6 +372,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 }
 
+// Halaman pendaftaran akun pasien baru.
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key, required this.supabase});
 
@@ -392,6 +410,7 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
+  // Mendaftarkan akun baru. Nama dan telepon ikut disimpan sebagai data pengguna.
   Future<void> daftar() async {
     if (loading || !form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
@@ -522,6 +541,8 @@ class _RegisterPageState extends State<RegisterPage> {
   }
 }
 
+// Latar foto untuk layar sambutan dan layar masuk. Fotonya diatur admin, dan jika gagal dimuat dipakai
+// foto bawaan.
 class LatarAutentikasi extends StatefulWidget {
   const LatarAutentikasi({
     super.key,
@@ -542,6 +563,7 @@ class _LatarAutentikasiState extends State<LatarAutentikasi> {
   String get bawaan => widget.layarMasuk ? fotoLayarMasuk : fotoLayarAwal;
   late final Future<String> foto = muatFoto();
 
+  // Mengambil alamat foto dari tabel customer_images.
   Future<String> muatFoto() async {
     final kolom = widget.layarMasuk ? 'login_image' : 'welcome_image';
     try {
@@ -573,6 +595,7 @@ class _LatarAutentikasiState extends State<LatarAutentikasi> {
   );
 }
 
+// Menerjemahkan kode error Supabase Auth menjadi pesan yang mudah dipahami.
 String pesanAuth(AuthException error, String pesanUmum) {
   return switch (error.code) {
     'invalid_credentials' => 'Email atau kata sandi keliru.',

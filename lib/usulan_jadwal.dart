@@ -1,9 +1,16 @@
+// REFERENSI
+// Dokumentasi Flutter, FutureBuilder.
+// https://api.flutter.dev/flutter/widgets/FutureBuilder-class.html
+// Dokumentasi Supabase Dart, memanggil fungsi database dengan rpc.
+// https://supabase.com/docs/reference/dart/rpc
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'denteasy_ui.dart';
 import 'model_reservasi.dart';
 
+// Panel usulan perubahan jadwal dari klinik. Pasien bisa menyetujui atau menolak, admin hanya melihat statusnya.
 class PanelUsulanJadwal extends StatefulWidget {
   const PanelUsulanJadwal({
     super.key,
@@ -28,6 +35,7 @@ class _PanelUsulanJadwalState extends State<PanelUsulanJadwal> {
   bool sibuk = false;
   String? pesan;
 
+  // Mengambil usulan terakhir lewat fungsi database latest_visit_proposal.
   Future<Map<String, dynamic>?> muat() async {
     try {
       final row = await widget.db.rpc(
@@ -48,6 +56,7 @@ class _PanelUsulanJadwalState extends State<PanelUsulanJadwal> {
     });
   }
 
+  // Mengirim jawaban pasien lalu menampilkan pesan sesuai hasil dari database.
   Future<void> jawab(String id, bool setuju) async {
     if (sibuk) return;
     setState(() {
@@ -102,6 +111,7 @@ class _PanelUsulanJadwalState extends State<PanelUsulanJadwal> {
           row['status'] == 'pending' && !mulai.isAfter(DateTime.now())
           ? 'expired'
           : row['status'];
+      // Teks status usulan.
       final label = switch (status) {
         'pending' => 'Menunggu persetujuan pasien',
         'accepted' => 'Disetujui',
@@ -196,6 +206,7 @@ class _PanelUsulanJadwalState extends State<PanelUsulanJadwal> {
   );
 }
 
+// Panel perubahan jadwal terakhir, yaitu jadwal sebelumnya dan jadwal terbaru.
 class PanelRiwayatPindah extends StatefulWidget {
   const PanelRiwayatPindah({
     super.key,
@@ -228,6 +239,7 @@ class _PanelRiwayatPindahState extends State<PanelRiwayatPindah> {
     }
   }
 
+  // Menyusun teks jadwal lama atau baru, dengan nama dokter jika dokternya ikut berganti.
   String jadwal(Map<String, dynamic> row, String sisi) {
     final slot = Slot(
       DateTime.parse(row['${sisi}_start']),

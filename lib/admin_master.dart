@@ -1,9 +1,13 @@
+// REFERENSI
+// Praktikum Pertemuan 12, file main.dart, form tambah dan edit data lewat dialog.
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'admin_foto.dart';
 import 'denteasy_ui.dart';
 
+// Nama jenis data dalam bahasa Indonesia untuk judul dan tombol.
 String namaJenis(String jenis) => switch (jenis) {
   'doctors' => 'dokter',
   'addons' => 'add-on',
@@ -19,6 +23,8 @@ const hariPraktik = [
   'Minggu',
 ];
 
+// Form tambah dan edit data master, yaitu layanan, add-on, dan dokter. Alurnya mengikuti form tambah dan
+// edit di Pertemuan 12, tetapi datanya disimpan ke Supabase.
 class AdminMaster extends StatefulWidget {
   const AdminMaster({
     super.key,
@@ -40,6 +46,7 @@ class _AdminMasterState extends State<AdminMaster> {
   );
   bool get dokter => widget.jenis == 'doctors';
   bool get layanan => widget.jenis == 'services';
+  // Kumpulan id relasi yang dicentang, yaitu layanan milik dokter atau add-on milik layanan.
   late final links = <int>{
     for (final r
         in (nilai[dokter ? 'doctor_services' : 'service_addons'] ?? []))
@@ -59,6 +66,7 @@ class _AdminMasterState extends State<AdminMaster> {
   bool sibuk = false;
   String? error;
   bool fotoBelumDipilih = false;
+  // Dialog untuk menambah satu interval jam praktik dokter.
   Future<void> interval() async {
     int hari = 1;
     TimeOfDay mulai = const TimeOfDay(hour: 9, minute: 0),
@@ -132,6 +140,8 @@ class _AdminMasterState extends State<AdminMaster> {
     }
   }
 
+  // Memvalidasi form, meminta konfirmasi, mengunggah foto jika ada, lalu menyimpan lewat fungsi database
+  // admin_save_master.
   Future<void> simpan() async {
     if (sibuk) return;
     final formValid = form.currentState!.validate();
@@ -191,6 +201,7 @@ class _AdminMasterState extends State<AdminMaster> {
     }
   }
 
+  // Satu kolom isian teks atau angka dengan validasi wajib diisi.
   Widget isi(String key, String label, {bool angka = false}) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: TextFormField(
@@ -216,6 +227,7 @@ class _AdminMasterState extends State<AdminMaster> {
         '${widget.row == null ? 'Tambah' : 'Edit'} ${namaJenis(widget.jenis)}',
       ),
     ),
+    // Form dibuka setelah daftar pilihan relasi selesai dimuat.
     body: FutureBuilder(
       future: opsi,
       builder: (c, s) {

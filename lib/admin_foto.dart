@@ -1,3 +1,9 @@
+// REFERENSI
+// Paket file_selector, memilih file dari perangkat.
+// https://pub.dev/packages/file_selector
+// Dokumentasi Supabase Dart, mengunggah file ke Storage.
+// https://supabase.com/docs/reference/dart/storage-from-upload
+
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -8,6 +14,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'denteasy_ui.dart';
 import 'model_reservasi.dart';
 
+// Jenis file gambar yang boleh dipilih lewat file_selector.
 const tipeFotoLokal = XTypeGroup(
   label: 'Gambar JPG, PNG, atau WebP',
   extensions: ['jpg', 'jpeg', 'png', 'webp'],
@@ -15,6 +22,7 @@ const tipeFotoLokal = XTypeGroup(
   uniformTypeIdentifiers: ['public.jpeg', 'public.png', 'org.webmproject.webp'],
 );
 
+// Foto dari perangkat yang sudah diperiksa dan siap diunggah ke Supabase Storage.
 class FotoLokal {
   FotoLokal._(this.nama, this.bytes, this.tipe, String ekstensi)
     : _path = '${requestIdBaru()}/${_namaAman(nama, ekstensi)}';
@@ -33,6 +41,7 @@ class FotoLokal {
     return '${singkat.isEmpty ? 'foto' : singkat}.$ekstensi';
   }
 
+  // Memeriksa foto. Ukuran maksimal 5 MB, jenis dibaca dari isi file, dan dimensi maksimal 6000 piksel.
   static Future<FotoLokal> buka(XFile file) async {
     const batas = 5 * 1024 * 1024;
     if (await file.length() > batas) {
@@ -71,6 +80,7 @@ class FotoLokal {
     return FotoLokal._(file.name, bytes, tipe, ekstensi);
   }
 
+  // Mengunggah foto ke bucket Supabase Storage lalu mengembalikan alamat publiknya.
   Future<String> unggah(SupabaseClient db) async {
     if (_url case final url?) return url;
     final bucket = db.storage.from('customer-photos');
@@ -88,6 +98,7 @@ class FotoLokal {
   }
 }
 
+// Pesan error yang mudah dipahami saat unggah foto gagal.
 String pesanUnggahFoto(StorageException error) {
   final pesan = error.message.toLowerCase();
   if (pesan.contains('bucket not found')) {
@@ -96,6 +107,7 @@ String pesanUnggahFoto(StorageException error) {
   return 'Foto gagal diunggah. Periksa koneksi dan akses admin, lalu coba lagi.';
 }
 
+// Komponen pemilih foto, dipakai di form layanan dan halaman foto layar.
 class PemilihFoto extends StatefulWidget {
   const PemilihFoto({
     super.key,
@@ -124,6 +136,7 @@ class _PemilihFotoState extends State<PemilihFoto> {
   bool memilih = false;
   String? pesan;
 
+  // Membuka dialog pilih file lalu memeriksa fotonya.
   Future<void> pilihFile() async {
     setState(() {
       memilih = true;
@@ -270,6 +283,7 @@ class _PemilihFotoState extends State<PemilihFoto> {
   }
 }
 
+// Halaman admin untuk mengganti foto layar awal dan layar masuk.
 class AdminFotoPage extends StatefulWidget {
   const AdminFotoPage({super.key, required this.db});
 
@@ -293,6 +307,7 @@ class _AdminFotoPageState extends State<AdminFotoPage> {
       .select('welcome_image,login_image')
       .single();
 
+  // Mengunggah foto yang dipilih lalu memperbarui tabel customer_images.
   Future<void> simpan() async {
     if (sibuk || !adaPerubahan || !form.currentState!.validate()) return;
     setState(() {

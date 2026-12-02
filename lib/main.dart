@@ -1,3 +1,14 @@
+// REFERENSI
+// UTS Moprog, file main.dart, runApp dan MaterialApp pada class Myapp.
+// UTS Moprog, file splash_page.dart, halaman awal sebelum login.
+// https://github.com/FerdinandJustin/UTS-Moprog
+// Dokumentasi Supabase Flutter, inisialisasi Supabase.
+// https://supabase.com/docs/guides/getting-started/quickstarts/flutter
+// Dokumentasi Supabase Flutter, memantau perubahan sesi login.
+// https://supabase.com/docs/reference/dart/auth-onauthstatechange
+// Dokumentasi Flutter, FutureBuilder.
+// https://api.flutter.dev/flutter/widgets/FutureBuilder-class.html
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -12,6 +23,8 @@ import 'denteasy_ui.dart';
 import 'main_navigation.dart';
 import 'profile_page.dart';
 
+// Alamat dan kunci publik Supabase dibaca dari dart define saat aplikasi dijalankan, jadi tidak ditulis
+// langsung di kode.
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
@@ -33,6 +46,8 @@ bool kunciPublikValid(String key) {
   }
 }
 
+// Memeriksa konfigurasi lalu menyalakan Supabase. Hasilnya null jika berhasil, atau pesan error untuk
+// ditampilkan.
 Future<String?> inisialisasiSupabase() async {
   final url = Uri.tryParse(supabaseUrl);
   if (url == null ||
@@ -51,6 +66,7 @@ Future<String?> inisialisasiSupabase() async {
   }
 }
 
+// Titik awal aplikasi. Supabase disiapkan dulu, selama menunggu layar logo ditampilkan.
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final persiapan = inisialisasiSupabase();
@@ -75,6 +91,7 @@ void main() {
   );
 }
 
+// Layar logo sementara saat aplikasi atau data akun masih dimuat.
 class _LayarPembuka extends StatelessWidget {
   const _LayarPembuka();
 
@@ -98,6 +115,7 @@ class _LayarPembuka extends StatelessWidget {
   );
 }
 
+// Widget utama aplikasi. Stateful karena harus mengikuti perubahan status login pengguna.
 class Myapp extends StatefulWidget {
   const Myapp({super.key, this.pesanSetup, this.supabase});
 
@@ -109,6 +127,7 @@ class Myapp extends StatefulWidget {
 }
 
 class _MyappState extends State<Myapp> {
+  // Saluran sinyal supaya layar yang sedang terbuka tahu jika jadwal sebuah kunjungan berubah.
   final jadwal = StreamController<String>.broadcast();
   User? pasien;
   StreamSubscription<AuthState>? authSubscription;
@@ -120,6 +139,8 @@ class _MyappState extends State<Myapp> {
     final auth = widget.supabase?.auth;
     pasien = auth?.currentSession?.user;
     pernahMasuk = pasien != null;
+    // Mendengarkan perubahan sesi login, sehingga layar langsung berganti saat pengguna masuk atau
+    // keluar.
     authSubscription = auth?.onAuthStateChange.listen(
       (_) {
         if (!mounted) return;
@@ -142,6 +163,8 @@ class _MyappState extends State<Myapp> {
     super.dispose();
   }
 
+  // Menentukan halaman awal. Belum login tampil splash, sudah login masuk lewat GerbangPeran, dan jika
+  // konfigurasi kurang tampil pesan setup.
   @override
   Widget build(BuildContext context) {
     final supabase = widget.supabase;
@@ -181,6 +204,8 @@ class _MyappState extends State<Myapp> {
   }
 }
 
+// Gerbang sesudah login. Admin ke AdminPage, pasien ke MainNavigation, dan akun Google yang profilnya
+// belum lengkap diminta melengkapi profil dulu.
 class GerbangPeran extends StatefulWidget {
   const GerbangPeran({super.key, required this.db, required this.user});
   final SupabaseClient db;
@@ -191,6 +216,8 @@ class GerbangPeran extends StatefulWidget {
 
 class _GerbangPeranState extends State<GerbangPeran> {
   late Future<String> peran = cekAkun();
+  // Mengecek peran akun lewat fungsi database is_clinic_admin, lalu mengecek kelengkapan profil untuk
+  // akun Google.
   Future<String> cekAkun() async {
     if (await widget.db.rpc('is_clinic_admin') == true) return 'admin';
     if (widget.user.appMetadata['provider'] == 'google' ||

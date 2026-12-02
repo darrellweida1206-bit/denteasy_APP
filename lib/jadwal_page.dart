@@ -1,3 +1,9 @@
+// REFERENSI
+// UTS Moprog, file jadwal_page.dart, memilih tanggal dan jam, jam yang tidak tersedia tidak bisa dipilih, tombol lanjut aktif setelah jam dipilih.
+// https://github.com/FerdinandJustin/UTS-Moprog
+// Dokumentasi Flutter, showDatePicker.
+// https://api.flutter.dev/flutter/material/showDatePicker.html
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -7,6 +13,8 @@ import 'model_reservasi.dart';
 import 'ringkasan_page.dart';
 import 'supabase_service.dart';
 
+// Halaman memilih dokter, tanggal, dan jam kunjungan. Perkembangan dari kalender di UTS, kini jam
+// praktik dibaca dari database.
 class JadwalPage extends StatefulWidget {
   const JadwalPage({
     super.key,
@@ -35,8 +43,11 @@ class _JadwalPageState extends State<JadwalPage> {
   bool loadingSlot = false;
   String? errorDokter;
   String? errorSlot;
+  // Penanda permintaan terbaru, supaya jawaban lama yang datang terlambat diabaikan.
   int permintaanTerakhir = 0;
+  // Timer untuk menonaktifkan jam yang waktunya sudah lewat.
   Timer? kedaluwarsa;
+  // Total durasi layanan dalam menit.
   int get menit => totalDurasi(widget.items);
 
   @override
@@ -51,6 +62,7 @@ class _JadwalPageState extends State<JadwalPage> {
     super.dispose();
   }
 
+  // Memuat dokter yang bisa menangani semua layanan terpilih.
   Future<void> loadDokter() async {
     setState(() {
       loadingDokter = true;
@@ -71,6 +83,7 @@ class _JadwalPageState extends State<JadwalPage> {
     }
   }
 
+  // Membuka kalender pilih tanggal, boleh sampai 30 hari ke depan.
   Future<void> pilihTanggal() async {
     final wib = waktuWib(DateTime.now());
     final hariIni = DateTime(wib.year, wib.month, wib.day);
@@ -90,6 +103,7 @@ class _JadwalPageState extends State<JadwalPage> {
     await loadJadwal();
   }
 
+  // Memuat jam praktik untuk dokter dan tanggal yang dipilih.
   Future<void> loadJadwal() async {
     // Dokter atau tanggal bisa berubah sebelum jawaban API sebelumnya tiba.
     final nomorPermintaan = ++permintaanTerakhir;
@@ -119,6 +133,7 @@ class _JadwalPageState extends State<JadwalPage> {
     }
   }
 
+  // Mengatur timer ke jam berikutnya yang akan lewat, lalu menggambar ulang.
   void jadwalkanPembaruanJam() {
     final sekarang = DateTime.now();
     for (final jadwal in slots) {
@@ -135,6 +150,8 @@ class _JadwalPageState extends State<JadwalPage> {
     }
   }
 
+  // Lanjut ke ringkasan. Jika nanti pembayaran gagal karena jadwal atau layanan berubah, halaman ini
+  // memuat ulang data sesuai hasilnya.
   Future<void> lanjut() async {
     final slot = dipilih;
     if (slot == null || !slot.mulai.isAfter(DateTime.now())) {
@@ -221,6 +238,7 @@ class _JadwalPageState extends State<JadwalPage> {
                 ikon: Icons.person_search_outlined,
               )
             else
+              // Pilihan dokter.
               DropdownButtonFormField<int>(
                 isExpanded: true,
                 initialValue: dokterId,
@@ -243,6 +261,7 @@ class _JadwalPageState extends State<JadwalPage> {
                 },
               ),
             const SizedBox(height: 12),
+            // Tombol untuk memilih tanggal.
             OutlinedButton.icon(
               onPressed: pilihTanggal,
               icon: const Icon(Icons.calendar_month_outlined),
@@ -273,6 +292,7 @@ class _JadwalPageState extends State<JadwalPage> {
                     ikon: Icons.event_busy_outlined,
                   )
                 else ...[
+                  // Kotak jam yang bisa dipilih.
                   KisiJam(
                     jadwal: slots,
                     dipilih: dipilih,
@@ -304,6 +324,7 @@ class _JadwalPageState extends State<JadwalPage> {
           ],
         ),
       ),
+      // Tombol lanjut baru aktif setelah jam dipilih.
       bottomNavigationBar: AreaTindakan(
         child: SizedBox(
           width: double.infinity,
@@ -335,6 +356,7 @@ class KisiJam extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, ukuran) {
         const jarak = 10.0;
+        // Jumlah kolom jam menyesuaikan lebar layar.
         final kolom = switch (ukuran.maxWidth) {
           >= 520 => 4,
           >= 270 => 3,
@@ -374,6 +396,7 @@ class KisiJam extends StatelessWidget {
     );
   }
 
+  // Satu kotak jam. Jam yang tidak tersedia tidak bisa dipilih dan teksnya dicoret, seperti pada UTS.
   Widget chipJam(ThemeData tema, SlotJadwal jadwal, DateTime sekarang) {
     final slot = jadwal.slot;
     final jam = jamWib(slot.mulai);

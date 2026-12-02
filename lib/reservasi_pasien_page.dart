@@ -1,3 +1,11 @@
+// REFERENSI
+// UTS Moprog, file keranjang_page.dart, daftar kartu yang dibuat berulang.
+// https://github.com/FerdinandJustin/UTS-Moprog
+// UTS Moprog, file ringkasan_page.dart, rincian layanan dan add-on beserta total.
+// Praktikum Pertemuan 11, file main.dart dan detail_page.dart, daftar yang membuka halaman detail.
+// Dokumentasi Supabase Dart, membaca data berelasi dengan select.
+// https://supabase.com/docs/reference/dart/select
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,6 +19,7 @@ import 'denteasy_ui.dart';
 import 'model_reservasi.dart';
 import 'supabase_service.dart';
 
+// Halaman daftar reservasi pasien, dibagi menjadi Mendatang dan Riwayat per hari.
 class RiwayatPage extends StatefulWidget {
   const RiwayatPage({super.key, required this.api});
   final SupabaseService api;
@@ -37,6 +46,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
     super.dispose();
   }
 
+  // Memuat semua reservasi milik pasien.
   Future<void> loadRiwayat() async {
     if (loading) return;
     timer?.cancel();
@@ -56,6 +66,8 @@ class _RiwayatPageState extends State<RiwayatPage> {
     }
   }
 
+  // Mengatur timer ke saat status reservasi berikutnya berubah, supaya label ikut berubah tanpa memuat
+  // ulang.
   void jadwalkanStatus() {
     final sekarang = DateTime.now();
     DateTime? berikutnya;
@@ -72,6 +84,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
     });
   }
 
+  // Membuka detail reservasi lalu memuat ulang daftar saat kembali.
   Future<void> bukaDetail(Reservasi reservasi) async {
     await Navigator.push(
       context,
@@ -82,6 +95,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
     if (mounted) await loadRiwayat();
   }
 
+  // Satu kartu reservasi. Warna dan ikonnya mengikuti status.
   Widget kartu(Reservasi reservasi, DateTime sekarang) {
     final tema = Theme.of(context);
     final status = reservasi.labelStatus(sekarang);
@@ -138,6 +152,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
   Widget build(BuildContext context) {
     final sekarang = DateTime.now();
     final mendatang = daftar.where((r) => r.mendatang(sekarang));
+    // Reservasi yang sudah lewat dikelompokkan per hari, yang terbaru di atas.
     final riwayat = kelompokKunjungan(
       daftar.where((r) => !r.mendatang(sekarang)),
       (r) => r.slot.mulai,
@@ -210,6 +225,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
   }
 }
 
+// Halaman detail satu reservasi, dengan pilihan ubah jadwal, jawab usulan jadwal, dan batalkan.
 class DetailReservasiPage extends StatefulWidget {
   const DetailReservasiPage({
     super.key,
@@ -252,6 +268,7 @@ class _DetailReservasiPageState extends State<DetailReservasiPage>
     super.dispose();
   }
 
+  // Memuat detail reservasi lalu menjadwalkan pembaruan status.
   Future<RincianReservasi?> loadDetail() async {
     final permintaan = ++permintaanRincian;
     timer?.cancel();
@@ -272,6 +289,8 @@ class _DetailReservasiPageState extends State<DetailReservasiPage>
     });
   }
 
+  // Menampilkan dialog konfirmasi lalu membatalkan reservasi. Pesan error dari database ditampilkan jika
+  // ditolak.
   Future<void> konfirmasiPembatalan(Reservasi data) async {
     if (sedangBatal || !data.dapatBatal(DateTime.now())) {
       return;
@@ -324,6 +343,7 @@ class _DetailReservasiPageState extends State<DetailReservasiPage>
     });
   }
 
+  // Isi halaman detail, yaitu status, usulan jadwal, rincian layanan, biaya, dan tombol aksi.
   Widget isi(RincianReservasi detail) {
     final data = detail.reservasi;
     final sekarang = DateTime.now();

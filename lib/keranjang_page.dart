@@ -1,3 +1,7 @@
+// REFERENSI
+// UTS Moprog, file keranjang_page.dart, daftar kartu item keranjang dan total harga di bagian bawah.
+// https://github.com/FerdinandJustin/UTS-Moprog
+
 import 'package:flutter/material.dart';
 
 import 'denteasy_ui.dart';
@@ -6,6 +10,7 @@ import 'jadwal_page.dart';
 import 'model_reservasi.dart';
 import 'supabase_service.dart';
 
+// Halaman keranjang. Pasien memilih item, mengedit add-on, menghapus, lalu lanjut memilih jadwal.
 class KeranjangPage extends StatefulWidget {
   const KeranjangPage({
     super.key,
@@ -35,6 +40,7 @@ class KeranjangPage extends StatefulWidget {
 }
 
 class _KeranjangPageState extends State<KeranjangPage> {
+  // Id item yang tidak dicentang. Item lain dianggap terpilih.
   final dilewati = <int>{};
   bool itemDipilih(ItemKeranjang item) =>
       item.bisaDipesan && !dilewati.contains(item.id);
@@ -54,6 +60,7 @@ class _KeranjangPageState extends State<KeranjangPage> {
     );
   }
 
+  // Dialog konfirmasi sebelum item dihapus.
   Future<void> konfirmasiHapus(BuildContext context, ItemKeranjang item) async {
     final setuju = await showDialog<bool>(
       context: context,
@@ -75,6 +82,7 @@ class _KeranjangPageState extends State<KeranjangPage> {
     if (setuju == true && context.mounted) await widget.hapusItem(item.id!);
   }
 
+  // Satu kartu item keranjang berisi centang, foto, add-on, harga, serta tombol edit dan hapus.
   Widget kartuItem(BuildContext context, ItemKeranjang item) {
     final layanan = item.layanan;
     final tema = Theme.of(context);
@@ -185,6 +193,7 @@ class _KeranjangPageState extends State<KeranjangPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Daftar item yang terpilih untuk dipesan.
     final pilihan = widget.items.where(itemDipilih).toList();
     final bisaDipesan = !widget.loading && !widget.gagal && pilihan.isNotEmpty;
     return Scaffold(
@@ -207,6 +216,7 @@ class _KeranjangPageState extends State<KeranjangPage> {
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
               if (!widget.loading && !widget.gagal && widget.items.isNotEmpty)
+                // Centang untuk memilih semua item sekaligus.
                 CheckboxListTile(
                   title: const Text('Pilih semua'),
                   value:
@@ -243,6 +253,7 @@ class _KeranjangPageState extends State<KeranjangPage> {
           ),
         ),
       ),
+      // Ringkasan total dan tombol Pilih Jadwal. Hanya muncul jika keranjang berisi.
       bottomNavigationBar:
           !widget.loading && !widget.gagal && widget.items.isNotEmpty
           ? AreaTindakan(

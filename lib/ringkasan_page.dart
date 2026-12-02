@@ -1,3 +1,7 @@
+// REFERENSI
+// UTS Moprog, file ringkasan_page.dart, rangkuman jadwal, data pasien, layanan, dan total sebelum bayar.
+// https://github.com/FerdinandJustin/UTS-Moprog
+
 import 'package:flutter/material.dart';
 
 import 'denteasy_ui.dart';
@@ -6,6 +10,7 @@ import 'pembayaran_page.dart';
 import 'profile_page.dart';
 import 'supabase_service.dart';
 
+// Halaman ringkasan sebelum bayar, berisi jadwal, data pasien, layanan, dan total.
 class RingkasanPage extends StatefulWidget {
   const RingkasanPage({
     super.key,
@@ -23,8 +28,10 @@ class RingkasanPage extends StatefulWidget {
 }
 
 class _RingkasanPageState extends State<RingkasanPage> {
+  // Profil pasien dibaca dari database untuk ditampilkan di ringkasan.
   late Future<Map<String, dynamic>> nama = widget.api.loadProfilPesanan();
 
+  // Lanjut ke pembayaran. Jika jam sudah lewat, kembali ke halaman pilih jadwal.
   Future<void> lanjut() async {
     if (!widget.pesanan.slot.mulai.isAfter(DateTime.now())) {
       Navigator.pop(context, PerbaikanCheckout.jadwal);
@@ -48,6 +55,7 @@ class _RingkasanPageState extends State<RingkasanPage> {
     final pesanan = widget.pesanan;
     final tema = Theme.of(context);
 
+    // Isi halaman menunggu data profil lewat FutureBuilder.
     return FutureBuilder<Map<String, dynamic>>(
       future: nama,
       builder: (context, snapshot) {
@@ -121,6 +129,7 @@ class _RingkasanPageState extends State<RingkasanPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Satu blok untuk setiap layanan beserta add-onnya.
                       for (final (indeks, item) in pesanan.items.indexed) ...[
                         if (indeks > 0) const Divider(height: 24),
                         Text(
@@ -164,6 +173,8 @@ class _RingkasanPageState extends State<RingkasanPage> {
             child: SizedBox(
               width: double.infinity,
               child: FilledButton(
+                // Jika nomor telepon belum valid, tombol mengarah ke halaman profil. Jika sudah, lanjut
+                // ke pembayaran.
                 onPressed: !snapshot.hasData
                     ? null
                     : validasiTelepon(snapshot.data!['phone']) == null

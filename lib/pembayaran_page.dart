@@ -1,3 +1,7 @@
+// REFERENSI
+// UTS Moprog, file pembayaran_page.dart, pilihan metode bayar, rincian deposit 30 persen, dan halaman konfirmasi.
+// https://github.com/FerdinandJustin/UTS-Moprog
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -5,6 +9,7 @@ import 'denteasy_ui.dart';
 import 'model_reservasi.dart';
 import 'supabase_service.dart';
 
+// Halaman pembayaran simulasi. Pasien memilih metode lalu mengonfirmasi deposit 30 persen.
 class PembayaranPage extends StatefulWidget {
   const PembayaranPage({
     super.key,
@@ -28,6 +33,8 @@ class _PembayaranPageState extends State<PembayaranPage> {
   bool menungguKepastian = false;
   PerbaikanCheckout? perbaikan;
 
+  // Mengirim reservasi ke database. Jika berhasil pindah ke halaman konfirmasi. Jika ditolak karena
+  // jadwal atau layanan berubah, pasien diminta memperbaiki pilihan.
   Future<void> konfirmasi() async {
     final pilihan = metode;
     if (pilihan == null || memproses || perbaikan != null) return;
@@ -76,6 +83,8 @@ class _PembayaranPageState extends State<PembayaranPage> {
     }
   }
 
+  // Dipakai saat koneksi putus dan hasilnya belum diketahui. Pasien boleh mencoba lagi dengan kode
+  // transaksi yang sama.
   void responsBelumPasti() {
     setState(() {
       menungguKepastian = true;
@@ -125,6 +134,7 @@ class _PembayaranPageState extends State<PembayaranPage> {
               const SizedBox(height: 24),
               Text('Pilih metode simulasi', style: tema.textTheme.titleLarge),
               const SizedBox(height: 10),
+              // Pilihan metode simulasi BCA, GoPay, atau QRIS.
               RadioGroup<String>(
                 groupValue: metode,
                 onChanged: (nilai) => setState(() => metode = nilai),
@@ -210,6 +220,7 @@ class _PembayaranPageState extends State<PembayaranPage> {
   }
 }
 
+// Halaman bukti reservasi berisi kode booking, jadwal, dan rincian deposit.
 class KonfirmasiPage extends StatelessWidget {
   const KonfirmasiPage({super.key, required this.bukti, required this.metode});
   final Map<String, dynamic> bukti;

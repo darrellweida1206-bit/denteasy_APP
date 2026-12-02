@@ -1,9 +1,14 @@
+// REFERENSI
+// Dokumentasi Flutter, TextInputFormatter untuk membatasi isian kolom teks.
+// https://api.flutter.dev/flutter/services/TextInputFormatter-class.html
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'model_reservasi.dart';
 
+// Halaman admin untuk menutup interval praktik seorang dokter. Reservasi yang terdampak dibatalkan setelah admin melihat pratinjau.
 class TutupPraktik extends StatefulWidget {
   const TutupPraktik({super.key, required this.db, required this.dokter});
   final SupabaseClient db;
@@ -29,6 +34,7 @@ class _TutupPraktikState extends State<TutupPraktik> {
     super.dispose();
   }
 
+  // Membaca teks jam seperti 0930 atau 09:30 menjadi TimeOfDay. Mengembalikan null jika tidak valid.
   TimeOfDay? bacaJam(String teks) {
     final cocok = RegExp(r'^([01][0-9]|2[0-3]):?([0-5][0-9])$')
         .firstMatch(teks);
@@ -42,6 +48,7 @@ class _TutupPraktikState extends State<TutupPraktik> {
   bool urut(TimeOfDay mulai, TimeOfDay selesai) =>
       mulai.hour * 60 + mulai.minute < selesai.hour * 60 + selesai.minute;
 
+  // Mengubah jam WIB menjadi waktu UTC untuk dikirim ke database, yaitu dikurangi 7 jam.
   String waktu(TimeOfDay t) => DateTime.utc(
     hari.year,
     hari.month,
@@ -49,6 +56,8 @@ class _TutupPraktikState extends State<TutupPraktik> {
     t.hour - 7,
     t.minute,
   ).toIso8601String();
+  // Mengambil pratinjau reservasi terdampak, meminta konfirmasi admin, lalu menutup interval. Jika
+  // daftar terdampak berubah, pratinjau diulang.
   Future<void> proses() async {
     final awal = bacaJam(jamMulai.text);
     final akhir = bacaJam(jamSelesai.text);
@@ -152,11 +161,13 @@ class _TutupPraktikState extends State<TutupPraktik> {
     }
   }
 
+  // Setiap isian berubah, dibuat kode permintaan baru.
   void ubahIsian(String _) => setState(() {
     request = requestIdBaru();
     pesan = null;
   });
 
+  // Kolom isian jam yang hanya menerima angka dan titik dua.
   Widget kolomJam(
     String label,
     TextEditingController controller,
